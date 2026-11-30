@@ -7,7 +7,7 @@ live transpose, tablature as small, soft staves the reader can pin shown or
 folded, and a library with search, ratings and tags in a sidecar, whose
 results open as the setlist. Saved setlists, the text atlas and spans, sync
 mode, the chord viewer, keep-awake, config hot reload, Finder document
-opening and the iOS host remain proposed; items below marked *(planned)*
+opening, backing tracks and the iOS host remain proposed; items below marked *(planned)*
 are not built. Where a decision is settled it says so; where it is an
 unknown it says what will settle it. HISTORY.md records what shipped.*
 
@@ -63,6 +63,7 @@ chordpro-live/
   crates/cpl-layout          measurement, fit search, reduction ladder, Page    (pure Rust, Measure trait)
   crates/cpl-app             implements App: views, library, tags, input map   (headless, no winit/wgpu)
   crates/cpl-render          wgpu renderer: quads + text atlas, TextRaster      (knows wgpu, not winit)
+  crates/cpl-audio           stem playback over AVAudioEngine (see "Backing tracks") (planned)
   crates/cpl-ios             iOS host (see "iOS")                               (planned)
   packaging/                 build-app.sh, Info.plist.in, version.sh; check-icon.swift (planned)
   ios/                       build-ios.sh, Info.plist.in, entitlements          (planned)
@@ -425,6 +426,42 @@ sweeps across the current line. Timing sources, none of which edit the song:
 Timings live in the sidecar store keyed by song fingerprint, so a re-tagged
 or moved file keeps them.
 
+### Backing tracks *(planned)*
+
+Accepted 2026-11-30; the full design, its rejected alternatives and its
+verification plan are in
+[docs/proposals/backing-tracks.md](docs/proposals/backing-tracks.md).
+
+A song can have a recording beside it, and the viewer plays it with the
+**vocals and the guitar taken out** so the performer plays over the rest
+of the band.
+
+- **Pairing.** `song.mp3` (or another `[audio] extensions` type) beside
+  `song.cho` is its recording; a sidecar `audio` path, set by dropping an
+  audio file on the window, overrides it and is the only pairing for a
+  file of several songs.
+- **Separation is done ahead of time.** `chordpro-live stems <folder>`
+  splits each recording into six stems (drums, bass, vocals, guitar,
+  piano, other) by running the external `demucs` program with the
+  `htdemucs_6s` model, found through `$CPL_DEMUCS` or `PATH` as `conform`
+  finds the reference `chordpro`. It adds no crate and no bundled weights.
+- **Stems are kept, all six,** under Application Support in a folder
+  keyed by the recording's SHA-256 and the model. A `song.stems/` folder
+  beside the song, from any tool, wins over that cache.
+- **Playback mixes them live.** A new `cpl-audio` crate drives
+  AVAudioEngine, one player per stem started on a shared clock, through an
+  Objective-C shim compiled by `cc`, as `text_shim.m` reaches CoreText.
+  Muting is a gain change, so the mix (backing, no vocals, no guitar,
+  full) switches at once. `cpl-app` holds the transport and mix state and
+  hands the host plain commands; it sees no AVFoundation type.
+- **On the page** audio appears only in the status strip: position,
+  length and what is muted. A song without stems plays its recording whole
+  and says so.
+
+Deferred: the recording as the sync clock for line following (Phase 4's
+natural partner), pitch-follow of the live transpose, and separation
+inside the app or on iOS.
+
 ### Library, tags, ratings
 
 The TUI had a folder. This app has a library: one or more folders (on iOS,
@@ -504,8 +541,12 @@ Xcode.app. **Xcode must be installed; it never needs to be opened**, and
 there is no `.xcodeproj`. That is the honest version of "Xcode-minimal".
 
 The architecture is switchblade's iOS proposal with one simplification that
-project could not make: this app needs no media layer, no subprocess, no
-cross-compiled C library. The whole of `cpl-song`, `cpl-layout`, `cpl-app`
+project could not make: this app needs no media layer of its own, no
+subprocess, no cross-compiled C library. (Backing tracks play through
+AVAudioEngine, a system framework present on both platforms; the iOS host
+adds a playback audio session and pauses on an interruption or a route
+change. Separation, which does run a subprocess, is a Mac-only command.)
+The whole of `cpl-song`, `cpl-layout`, `cpl-app`
 and `cpl-render` compiles for `aarch64-apple-ios` as ordinary Rust, wgpu
 makes a Metal surface from a `CAMetalLayer`, and CoreText is the same
 framework. What iOS needs that the Mac host does not:
@@ -601,6 +642,22 @@ measurement that settles it.
    cold song has no page ready. *Settled:* the previous page stays up until
    the new one is complete, and the next song is prepared while the worker
    is idle; no half-measured page or pending line is ever drawn.
+11. **Whether guitar removal is good enough.** Separation models remove
+   vocals well and guitar noticeably less well: distorted guitar bleeds
+   into "other", and a song that is mostly guitar leaves a thin backing.
+   *Spike:* separate ten of the user's songs across styles with
+   `htdemucs_6s`, listen, time it, and note each as usable, rehearsal
+   only, or not. If most are not, backing tracks ship as "no vocals" with
+   guitar removal marked experimental.
+12. **Stem alignment after encoding.** AAC adds encoder delay.
+   *Check:* a null test: the decoded stems, summed, minus the decoded
+   recording must leave a residue under a threshold with no offset.
+13. **The play key.** Space is reserved above for play and pause in sync
+   mode, but it scrolls and turns pages today and a pedal may send it.
+   Return is proposed for backing tracks. *Decision still to make*, with
+   the user, before the transport is built.
+14. **Whether ChordPro 6 has an audio directive.** None is known; check
+   chordpro.org. If one exists it outranks the filename pairing.
 
 ## Settled decisions
 
@@ -629,6 +686,12 @@ These are not re-litigated without the user:
 - **Setlists are in scope (2026-11-03).** Command-line, folder and
   search-result setlists are built; saved, named setlists live in the
   sidecar as ordered fingerprints (TASKS.md).
+- **Backing tracks are in scope (2026-11-30).** A recording is paired by
+  filename or sidecar, never by editing the song. Stems are separated
+  ahead of time by a command and never during a song; all six are kept
+  and mixed live; playback never starts by itself and a song change
+  stops it. The viewer depends on the stems folder, not on one
+  separator. Audio *following* stays out of scope.
 
 ## Verification
 
@@ -699,6 +762,12 @@ pedal, LRC alignment, tap timing, the word sweep.
 **Phase 5 — iOS.** The chosen host, touch (tap zones for next/prev line and
 song, pinch for scroll-mode size, swipe for song), Files picker and bookmarks,
 device-class overlay, lifecycle, TestFlight.
+
+**Phase 6 — backing tracks.** Independent of Phases 4 and 5 except where
+noted. First the listening spike (unknown 11), with no code. Then
+playback: `cpl-audio`, pairing, transport keys, the status strip and
+bring-your-own stems. Then separation: the `stems` subcommand, the stem
+folder and the null test. Playback on iOS follows the iOS host.
 
 ## Risks, ranked
 

@@ -1,9 +1,9 @@
 # Backing tracks — proposal
 
-*Status: proposed 2026-11-30, not accepted. Nothing here is built. Until
-the user accepts it, [PROPOSAL.md](../../PROPOSAL.md) stands unchanged and
-this file settles nothing; "What acceptance changes" at the end lists the
-edits acceptance would make there and in TASKS.md.*
+*Status: accepted 2026-11-30. Nothing here is built.
+[PROPOSAL.md](../../PROPOSAL.md) carries the summary and the settled
+rules, and [TASKS.md](../../TASKS.md) the work, which starts with the
+listening spike. The unknowns below are still open.*
 
 ## The pitch in one paragraph
 
@@ -281,16 +281,14 @@ Each ends with something that runs.
   Depends on the iOS host existing.
 - **Later.** The sync clock, pitch-follow, in-app separation.
 
-## What acceptance changes
+## What acceptance changed
 
-- PROPOSAL.md: a "Backing tracks" section summarising the design;
-  `cpl-audio` in the architecture tree; the unknowns above added to the
-  ranked list; the phases folded in; the iOS "no media layer" sentence
-  reworded; "Settled decisions" gains the rules here (stems are separated
-  ahead of time, never during a song; six stems kept; pairing by filename
-  and sidecar).
-- TASKS.md: a new epic with Phase 0's spike as its first task.
-- AGENTS.md: this file in "Where things are written down", and the
+- PROPOSAL.md: a "Backing tracks" section; `cpl-audio` in the
+  architecture tree; unknowns 11–14; Phase 6; the iOS "no media layer"
+  sentence; a settled decision.
+- TASKS.md: the "P3 — backing tracks" epic.
+- AGENTS.md: this folder in "Where things are written down", and the
   feature under "Still planned".
-- `docs/architecture/audio.md` when Phase 1 lands.
-- Figma: the status strip's audio states.
+
+Still to come, each a task: `docs/architecture/audio.md` when playback
+lands, and the status strip's audio states in Figma.

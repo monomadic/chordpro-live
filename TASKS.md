@@ -53,3 +53,35 @@ automated checks. When every task in an epic is checked, the epic moves to
   `open_shim.m` (Finder delivers opened files as an Apple Event, not
   argv), `check-icon.swift`, and the version baked into the binary.
 - [ ] Add the iOS host after the app and renderer boundaries are stable.
+
+## P3 — backing tracks
+
+Play a song's recording with the vocals and guitar removed. The design is
+in [docs/proposals/backing-tracks.md](docs/proposals/backing-tracks.md)
+and PROPOSAL.md's "Backing tracks"; the unknowns are PROPOSAL.md's 11–14.
+
+- [ ] Listening spike, no code in the repo: install Demucs by hand,
+  separate ten of the user's songs across styles with `htdemucs_6s`,
+  listen to the backing (drums, bass, piano, other), and record per song
+  the verdict, the time taken and the peak memory. The user judges; the
+  result decides whether guitar removal ships or is marked experimental,
+  and is written into PROPOSAL.md's unknown 11.
+- [ ] Settle with the user: the play key (Space or Return, unknown 13),
+  and whether ChordPro 6 has an audio directive (unknown 14).
+- [ ] Mock the status strip's audio states in Figma (playing, paused,
+  each mix, no stems, unreadable recording).
+- [ ] Playback: the `cpl-audio` crate over AVAudioEngine, pairing by
+  filename and sidecar `audio`, transport and mix state in `cpl-app`, the
+  transport keys, the status strip, `--play`, `--at` and `--mix` launch
+  flags, a `song.stems/` folder, whole-recording playback without stems,
+  the next song's stems preloaded, and the `[audio]` config table. Checks:
+  the sine-stem fixture through a headless `chordpro-live mix`, the
+  frame-path guard, window captures of each strip state, and one
+  listened-to song with a song change in the middle.
+- [ ] Separation: `chordpro-live stems` over the `demucs` program, the
+  stem folder keyed by recording hash and model, the atomic move, the
+  encode null test (unknown 12), tests against a stub separator, and "has
+  audio" and "has stems" on the library entry and in search.
+- [ ] Read the licence of the Demucs pretrained weights before the app
+  ever downloads or bundles them (it does neither while it shells out).
+- [ ] Playback on iOS from a synced stems folder, after the iOS host.

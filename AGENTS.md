@@ -14,6 +14,7 @@ It is not an editor and never writes a `.cho` file.
 | [TASKS.md](TASKS.md) | Open work only, by epic. |
 | [HISTORY.md](HISTORY.md) | Shipped work, one dated entry per finished epic or task. |
 | `docs/architecture/` | One specification per subsystem: [song](docs/architecture/chordpro.md), [layout](docs/architecture/layout.md), [app](docs/architecture/app.md), [render](docs/architecture/render.md), [library](docs/architecture/library.md). Specs, not history; add a note as each subsystem lands. |
+| `docs/proposals/` | Accepted feature proposals in full, summarised in PROPOSAL.md: [backing tracks](docs/proposals/backing-tracks.md). |
 | [assets/icons/README.md](assets/icons/README.md) | The app icon and its alternatives. |
 
 ## Status
@@ -55,8 +56,9 @@ and when each song was last shown live in the sidecar; opening a row makes
 the results the setlist ([library](docs/architecture/library.md)).
 
 **Still planned — do not describe as implemented:** saved setlists, full
-ChordPro 6 conformance (see TASKS.md), a text atlas, the iOS host, and
-Finder document opening for the `.app`.
+ChordPro 6 conformance (see TASKS.md), a text atlas, the iOS host,
+Finder document opening for the `.app`, and backing tracks (a song's
+recording played with vocals and guitar removed; no audio code exists).
 
 ## Working from the task list
 
