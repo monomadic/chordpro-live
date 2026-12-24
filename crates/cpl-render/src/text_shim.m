@@ -38,17 +38,24 @@ static CGFloat sb_weight(int w) {
     return 0.56;                 // heavy
 }
 
-// The system UI font at `size` points and `weight`. The caller releases it.
-static CTFontRef sb_weighted(double size, int weight) {
+// Faces, as `Face` in cpl-layout numbers them.
+enum { SB_SYSTEM = 0, SB_MONO = 1, SB_SERIF = 2, SB_SERIF_ITALIC = 3 };
+
+// The system UI font at `size` points and `weight`, in the system's serif
+// design (New York) when `serif`. The design is a trait beside the weight;
+// CoreText's headers do not name the key, so it is spelled as AppKit's
+// NSFontDescriptorSystemDesignSerif resolves. A system without the serif
+// design ignores the trait and gives SF Pro. The caller releases it.
+static CTFontRef sb_weighted(double size, int weight, int serif) {
     CTFontRef base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL);
     if (!base) return NULL;
     CGFloat w = sb_weight(weight);
     CFNumberRef number = CFNumberCreate(NULL, kCFNumberCGFloatType, &w);
-    const void *trait_keys[] = {kCTFontWeightTrait};
-    const void *trait_values[] = {number};
+    const void *trait_keys[] = {kCTFontWeightTrait, CFSTR("NSCTFontUIFontDesignTrait")};
+    const void *trait_values[] = {number, CFSTR("NSCTFontUIFontDesignSerif")};
     CFDictionaryRef traits =
-        CFDictionaryCreate(NULL, trait_keys, trait_values, 1, &kCFTypeDictionaryKeyCallBacks,
-                           &kCFTypeDictionaryValueCallBacks);
+        CFDictionaryCreate(NULL, trait_keys, trait_values, serif ? 2 : 1,
+                           &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     const void *keys[] = {kCTFontTraitsAttribute};
     const void *values[] = {traits};
     CFDictionaryRef attributes =
@@ -65,18 +72,21 @@ static CTFontRef sb_weighted(double size, int weight) {
     return font;
 }
 
-// The system UI font (SF Pro) or its monospaced design (SF Mono) at `size`
-// points and `weight`. The weight comes first: a weight trait applied to the
-// monospaced copy is ignored, while the monospace trait applied to a
-// weighted system font keeps the weight. The caller releases it.
-static CTFontRef sb_font(double size, int weight, int mono) {
-    CTFontRef font = sb_weighted(size, weight);
-    if (!font || !mono) return font;
-    CTFontRef fixed = CTFontCreateCopyWithSymbolicTraits(font, size, NULL, kCTFontTraitMonoSpace,
-                                                         kCTFontTraitMonoSpace);
-    if (!fixed) return font;
+// The font for `face` at `size` points and `weight`: the system UI font (SF
+// Pro), its monospaced design (SF Mono), or its serif design (New York),
+// upright or italic. The weight comes first: a weight trait applied to the
+// monospaced or italic copy is ignored, while the symbolic trait applied to
+// a weighted font keeps the weight. The caller releases it.
+static CTFontRef sb_font(double size, int weight, int face) {
+    CTFontRef font = sb_weighted(size, weight, face == SB_SERIF || face == SB_SERIF_ITALIC);
+    CTFontSymbolicTraits want = face == SB_MONO           ? kCTFontTraitMonoSpace
+                                : face == SB_SERIF_ITALIC ? kCTFontTraitItalic
+                                                          : 0;
+    if (!font || !want) return font;
+    CTFontRef styled = CTFontCreateCopyWithSymbolicTraits(font, size, NULL, want, want);
+    if (!styled) return font;
     CFRelease(font);
-    return fixed;
+    return styled;
 }
 
 // A one-line CTLine of `utf8` in `font`, `kern` points after every character
@@ -110,9 +120,9 @@ static CTLineRef sb_line(const char *utf8, CTFontRef font, double kern) {
 // stays the plain advance. Layout measures with this; only the renderer pays
 // for a bitmap. Trailing spaces count, because the next run starts after
 // them.
-double sb_text_width(const char *utf8, double size, int weight, int mono) {
+double sb_text_width(const char *utf8, double size, int weight, int face) {
     if (!utf8 || size <= 0.0) return 0.0;
-    CTFontRef font = sb_font(size, weight, mono);
+    CTFontRef font = sb_font(size, weight, face);
     if (!font) return 0.0;
     CTLineRef line = sb_line(utf8, font, 0.0);
     CFRelease(font);
@@ -123,7 +133,7 @@ double sb_text_width(const char *utf8, double size, int weight, int mono) {
 }
 
 // Rasterize `utf8` at `size` points and `weight` into a bitmap of `scale`
-// pixels per point. `mono` picks the monospaced design; `kern` adds that many
+// pixels per point. `face` picks the design; `kern` adds that many
 // points after every character (letter-spacing).
 //
 // The font is always created at its POINT size and the context is scaled,
@@ -136,11 +146,11 @@ double sb_text_width(const char *utf8, double size, int weight, int mono) {
 // edge into `*out_baseline`. Returns NULL if nothing was drawn; free a
 // non-NULL result with sb_text_free.
 unsigned char *sb_text_rasterize(const char *utf8, double size, double scale, int weight,
-                                 int mono, double kern, int *out_w, int *out_h,
+                                 int face, double kern, int *out_w, int *out_h,
                                  int *out_baseline) {
     if (!utf8 || !out_w || !out_h || size <= 0.0) return NULL;
     if (!(scale > 0.0)) scale = 1.0;
-    CTFontRef font = sb_font(size, weight, mono);
+    CTFontRef font = sb_font(size, weight, face);
     if (!font) return NULL;
     CTLineRef line = sb_line(utf8, font, kern);
     CFRelease(font);

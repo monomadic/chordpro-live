@@ -92,6 +92,8 @@ struct Viewer {
     toggles: Vec<Rect>,
     hand: bool,
     /// Keys go to search rather than the page.
+    /// The keys screen (`?`) is up.
+    keys: bool,
     searching: bool,
     /// Search's result rows as last drawn, and the pointer in page points.
     rows: Option<RowsArea>,
@@ -146,6 +148,8 @@ struct PageRequest {
     /// new one, and `song` then means nothing until the host catches up.
     setlist: u64,
     max_texture_side: u32,
+    /// Show the keys screen (`?`) instead of the song.
+    keys: bool,
 }
 
 /// What the window thread sends the worker. Page requests may be coalesced
@@ -384,6 +388,9 @@ impl Worker {
         self.compositor.accent = THEMES[request.accent];
         if self.search.is_some() {
             return (self.answer_search(request), true);
+        }
+        if request.keys {
+            return (self.answer_keys(request), true);
         }
         // A request from before search replaced the setlist opens the new
         // setlist where search put it, at the top of the song.
@@ -840,6 +847,51 @@ impl Worker {
         }
     }
 
+    /// The keys screen, composed whole; it holds no song state.
+    fn answer_keys(&mut self, request: &PageRequest) -> ReadyPage {
+        let (width, height) = request.logical();
+        let frame = cpl_app::keys::frame(width, height, request.polarity, &self.config, &CoreText);
+        let page_px = ((height * request.scale).round() as u32).max(1);
+        let slab = compose_slab(
+            &mut self.compositor,
+            &mut self.next_slab_id,
+            &frame,
+            page_px,
+            request,
+            0,
+        );
+        // The song page retained before is not what the window shows now.
+        self.retained = None;
+        ReadyPage {
+            generation: request.generation,
+            song: self.setlist.position(),
+            title: "Keys".into(),
+            max_offset: 0.0,
+            pages: 1,
+            view_offset: 0.0,
+            tabs: None,
+            searching: false,
+            rows: None,
+            toggles: Vec::new(),
+            setlist: self.setlist_id,
+            song_count: self.setlist.len(),
+            slab,
+            status: None,
+            view: View {
+                scroll: 0,
+                band_top: 0,
+                band_bottom: i32::MAX,
+                status_top: i32::MAX,
+                inset: request.inset_px() as i32,
+                paper: if request.polarity == Polarity::Light {
+                    255
+                } else {
+                    0
+                },
+            },
+        }
+    }
+
     /// The search screen, composed whole: it changes with every key.
     fn answer_search(&mut self, request: &PageRequest) -> ReadyPage {
         let (width, height) = request.logical();
@@ -1139,7 +1191,16 @@ impl Viewer {
             tabs: self.tabs,
             setlist: self.setlist,
             max_texture_side: self.max_texture_side,
+            keys: self.keys,
         }));
+    }
+
+    /// Leaves the keys screen. Always false, so a match guard can call it
+    /// and let the key that closed the screen fall through to its own arm.
+    fn close_keys(&mut self) -> bool {
+        self.keys = false;
+        self.request_page();
+        false
     }
 
     fn transpose(&mut self, shift: Shift) {
@@ -1494,6 +1555,18 @@ impl ApplicationHandler<PageReady> for Viewer {
                     },
                 ..
             } => match logical_key {
+                // The keys screen closes on any key; `?` and Escape only
+                // close it, any other key then does what it always does.
+                Key::Named(NamedKey::Escape) if self.keys => {
+                    self.keys = false;
+                    self.request_page();
+                }
+                Key::Character(key) if key == "?" => {
+                    self.keys = !self.keys;
+                    self.request_page();
+                }
+                // Any other key closes it too, then does what it always does.
+                _ if self.keys && self.close_keys() => {}
                 Key::Named(NamedKey::Escape) => event_loop.exit(),
                 // ⌘Q quits and ⌘F finds, as in any Mac app.
                 Key::Character(key)
@@ -1710,7 +1783,7 @@ usage: chordpro-live                      open the library of the current folder
                                           reference chordpro's, construct by
                                           construct and file by file
 In the viewer: f fullscreen, / o or ⌘F search, ⌘Q quits, i polarity, v scroll or paged, t fold or show tablature,
-[ ] transpose down or up a semitone, 0 back to the chords as written,
+? lists every key. [ ] transpose down or up a semitone, 0 back to the chords as written,
 n / p or ← → next and previous song, ↑ ↓ / Space / Page Up / Page Down / Home / End scroll or turn
 pages, q or Escape quits.";
 
@@ -1865,6 +1938,7 @@ fn render_main(mut args: Vec<String>) -> ExitCode {
     let mut tabs = Tabs::default();
     let mut transpose = 0;
     let mut search = None;
+    let mut keys = false;
     let mut store = None;
     let mut config_path = None;
     let mut floor = None;
@@ -1922,6 +1996,10 @@ fn render_main(mut args: Vec<String>) -> ExitCode {
                 .is_some(),
             "--dark" => {
                 dark = true;
+                true
+            }
+            "--keys" => {
+                keys = true;
                 true
             }
             _ if source.is_none() && !arg.starts_with('-') => {
@@ -2020,6 +2098,7 @@ fn render_main(mut args: Vec<String>) -> ExitCode {
         tabs,
         setlist: 0,
         max_texture_side: 8192,
+        keys,
     };
     worker.restore_transposes();
     worker.transpose(0, 0, Shift::By(transpose));
@@ -2055,6 +2134,7 @@ fn main() -> ExitCode {
     let mut paged = false;
     let mut start_fullscreen = false;
     let mut dark = false;
+    let mut start_keys = false;
     args.retain(|arg| match arg.as_str() {
         "--paged" => {
             paged = true;
@@ -2066,6 +2146,10 @@ fn main() -> ExitCode {
         }
         "--dark" => {
             dark = true;
+            false
+        }
+        "--keys" => {
+            start_keys = true;
             false
         }
         _ => true,
@@ -2456,6 +2540,7 @@ fn main() -> ExitCode {
         page_tabs: None,
         toggles: Vec::new(),
         hand: false,
+        keys: start_keys,
         searching,
         rows: None,
         pointer: None,

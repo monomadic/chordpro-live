@@ -42,7 +42,9 @@ A macOS viewer is built; the iOS host is not.
 Drop a ChordPro file (including `.chordpro`) or a folder onto the window to
 open it as a setlist; folders use song files in name order.
 
-On the page: a header with metadata pills and a chord diagram for every
+On the page, set as a lead sheet in two families (the system serif for the
+words, the system sans for the notation): a header with the key, tempo and
+time beside the byline and a chord diagram for every
 chord used, chord names in the Theme menu's accent; tablature as small, soft staves that wrap into systems at bar
 lines, folded when a song opens (`t` or a click on the label shows it); an overflowing song scrolls or,
 with `v`, turns pages.
@@ -128,6 +130,7 @@ Options follow the songs:
 | `--accent purple` | Open with that Theme menu accent (`Blue` … `Teal`, or `Ink`) |
 | `--search ris [--open 2 [--next 1]]` | Open in search with a query typed; open the second result as Enter would; step through the results as `n` does |
 | `--store lib.toml` | Use another sidecar (or `$CPL_LIBRARY_STORE`) |
+| `--keys` | Open on the keys screen, as `?` shows it |
 | `--floor 10` | Set the readability floor in points |
 | `--config my.toml` | Lay a `[page]`/`[library]` table over `config/default.toml` (else `$CPL_CONFIG`, else `config.toml` in Application Support) |
 
@@ -138,7 +141,8 @@ Keys in the viewer:
 | `f` | Fake fullscreen (simple fullscreen over the desktop, as switchblade's `fast_fullscreen`) |
 | `i` | Polarity |
 | `e` | Open the current file in `$EDITOR` (or `vi`) in Terminal; reopen from search after saving |
-| `[` `]`, `0` | Transpose a semitone down or up; reset |
+| `?` | The keys screen: every key, grouped; any key closes it |
+| `[` `]`, `0` | Transpose a semitone down or up; reset. The header's key and the status strip say how far and from where (`A +2 from G`) |
 | `v` | Scroll or paged |
 | `t` | Show or fold tablature, which opens folded; a click on a tab's label does the same |
 | `n` `p`, ← → | Next and previous song |

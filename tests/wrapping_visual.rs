@@ -30,7 +30,7 @@ fn visual_fixtures_keep_readable_type_and_polarity_at_capture_sizes() {
                 .filter(|t| {
                     t.group > 0
                         && t.group != usize::MAX
-                        && t.face == cpl_app::Face::System
+                        && t.face == cpl_app::Face::Serif
                         && t.weight == 400
                 })
                 .collect();
@@ -76,7 +76,7 @@ fn type_endpoint_fixtures_reach_the_floor_and_ceiling() {
             .filter(|t| {
                 t.group > 0
                     && t.group != usize::MAX
-                    && t.face == cpl_app::Face::System
+                    && t.face == cpl_app::Face::Serif
                     && t.weight == 400
             })
             .collect();

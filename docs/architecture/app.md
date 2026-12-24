@@ -129,9 +129,13 @@ viewport by dropping diagrams, then pills, then the title, the ladder's own
 order.
 
 Frames carry `Shape`s beside `Text`: rounded rectangles in page points,
-filled or outlined, with a group and an ink like text. Pills are an ink-soft
-capsule outline with the label in soft ink and the value in strong ink, the
-baseline 0.355 of the pill text size below the capsule's centre. A scroll
+filled or outlined, with a group and an ink like text. The header's metadata (still "pills" in the code) is a key in the
+soft ink and its value in the ink on the byline's baseline; `meta_stroke`
+and `meta_pad` above zero draw each as an outlined capsule, as search's
+filter pills are. Faces come from the role (`Metrics::style`): the system
+serif for title, byline, lyrics and directions, the system sans for the
+rest, the monospace for tablature only. `keys.rs` composes the keys screen
+(`?`) from its `GROUPS` table, the one list of keys shown to the player. A scroll
 page's group bounds include its shapes, so a pill shows only with its header.
 
 A diagram is composed by `App::compose_diagram`, after `drawDiagram` in

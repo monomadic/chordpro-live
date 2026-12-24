@@ -500,7 +500,16 @@ syllables as nested auto-layout segments, which is the same push-right rule the
 layout engine applies; chord diagrams are hairline rectangles and dots, as the
 quad pipeline will draw them. SF Pro stands in for the system face and Roboto
 Mono for the system monospaced face (JetBrains Mono's ligatures mangle tab
-lines, a reminder to disable `liga` in the tab face). Two things the mock
+lines, a reminder to disable `liga` in the tab face). **The "Manuscript" page of that file is the current design (2026-12-24)**
+and supersedes the `Page/*` frames for type: the page is set as an engraved
+lead sheet in two families. The system serif (New York; Source Serif 4
+stands in for it in Figma) sets the words: title, byline, lyrics and
+directions, the last two in italic. The system sans sets what is read as
+notation: chords, section labels, metadata, diagrams, the status strip.
+The styles are `Score/*`; the metadata is a plain key and value on the
+byline's baseline, not a capsule, and the header rule is in the ink. The
+same page holds the keys screen (`?`), the transposed state, and the status
+strip's backing-track states, which are designs only. Two things the mock
 exposed before any code: the song does not fit two columns at 17 pt on that
 device and needs three, and whitespace at segment edges must be measured, not
 trimmed.

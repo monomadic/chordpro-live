@@ -22,6 +22,20 @@ automated checks. When every task in an epic is checked, the epic moves to
 
 ## P2 — complete the proposed viewer
 
+- [ ] Manuscript page, remaining (Figma "Manuscript" page): draw tablature
+  as ruled staves with fret numbers on the lines instead of typed dashes,
+  and chord grids with drawn bar lines, so the monospace face leaves the
+  page; a short-lived note when `[` `]` change the key (`Toast/Transpose`);
+  key caps in the song page's status strip as search already has.
+- [ ] Decide with the user whether body columns hang from the header's left
+  margin instead of being centred (PROPOSAL.md says centred; the
+  Manuscript mock hangs them left, as a printed page does).
+- [ ] Check the Manuscript type in a real window at 1x and 2x and on a long
+  setlist; so far it is checked through headless renders and one window
+  capture.
+- [ ] `cargo clippy` fails on `crates/cpl-app/src/sha256.rs` under the
+  current toolchain (`chunks_exact` with a constant size).
+
 - [ ] Verify native window drops by hand: a `.chordpro` file and a folder,
   both from a song and from library search; confirm next/previous navigation.
   Worker coverage is in place; native dragging has not yet been exercised.
@@ -68,8 +82,12 @@ and PROPOSAL.md's "Backing tracks"; the unknowns are PROPOSAL.md's 11–14.
   and is written into PROPOSAL.md's unknown 11.
 - [ ] Settle with the user: the play key (Space or Return, unknown 13),
   and whether ChordPro 6 has an audio directive (unknown 14).
-- [ ] Mock the status strip's audio states in Figma (playing, paused,
-  each mix, no stems, unreadable recording).
+- [x] Mock the status strip's audio states in Figma (playing, paused,
+  each mix, no stems, unreadable recording): "Status strip · states" on
+  the Manuscript page.
+- [ ] Settle with the user: a level per stem (full, quiet, off on `1`–`6`),
+  as the mock shows, beside the four mixes on `m`. The accepted proposal
+  only mutes.
 - [ ] Playback: the `cpl-audio` crate over AVAudioEngine, pairing by
   filename and sidecar `audio`, transport and mix state in `cpl-app`, the
   transport keys, the status strip, `--play`, `--at` and `--mix` launch

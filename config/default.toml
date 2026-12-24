@@ -1,11 +1,13 @@
 [page]
-margin_x = 36
-margin_top = 28
-margin_bottom = 16
+margin_x = 40
+margin_top = 36
+margin_bottom = 20
 # Fixed point size used as the unit for title, byline, pills and diagrams.
 header_size = 17
-title_size = 2.176
-subtitle_size = 0.941
+title_size = 2.0
+subtitle_size = 0.882
+# A {comment} direction, set in the serif italic (`Score/Direction`).
+comment_size = 0.94
 # Body text: never below `body_size` (the readability floor), at most
 # `max_body_size`, and best at `comfort_size`, which a scrolling page uses.
 body_size = 12
@@ -29,18 +31,19 @@ cost_title = 14
 cost_collapse_repeats = 4
 cost_inline_chords = 8
 header_gap = 0.941
-# The body at 16 pt: `Page/Chord` SF Pro Bold 11/16 pt and `Page/Lyric`
-# 16/23 pt overlapping its row by three points, a 36 pt pair repeated every 44 pt;
-# `Page/Label` Bold 14/27 pt tracked 8%, 8 pt above the first line; 18 pt
-# of vertical rhythm in the original mock. Section gaps below are added
-# after the last row, and halved when the ladder compacts spacing.
-chord_size = 0.688
+# The Figma "Manuscript" page at body 17. Two families, as an engraved lead
+# sheet: the system serif (New York) sets the words, the system sans the
+# notation. `Score/Chord` SF Pro Bold 12/16 pt over `Score/Lyric` serif
+# 17/24 pt, a pair every 40.8 pt; `Score/Label` SF Pro Semibold 11 pt caps
+# tracked 12%. Section gaps below are added after the last row, and halved
+# when the ladder compacts spacing.
+chord_size = 0.706
 chord_weight = 700
-label_size = 0.824
-label_tracking = 0.08
-line_height = 2.75
-chord_baseline = 0.744
-lyric_baseline = 1.887
+label_size = 0.647
+label_tracking = 0.12
+line_height = 2.4
+chord_baseline = 0.76
+lyric_baseline = 1.94
 label_height = 1.588
 label_baseline = 1.087
 label_gap = 0.471
@@ -57,26 +60,32 @@ byline_leading = 1.909
 side_label_inset = 0.25
 wrap_indent = 1.0
 title_leading = 1.243
-# The Figma header at body 17: `Page/Title` 37/46 pt, `Page/Subtitle` 16/26
-# pt two points under it, a hairline at the foot of the subtitle's box and
-# the body 16 pt below it. Matched to the mock to the pixel at 1x.
+# The header at body 17: `Score/Title` serif Semibold 34 pt, `Score/Byline`
+# serif italic 15 pt under it, a one-point rule in the ink at the foot of
+# the byline's box and the body below it.
 title_baseline = 2.067
 header_rule_drop = 0.548
 header_rule = 0.059
-# Pills: `Page/Meta` 12 pt Heavy and `MetaValue` Medium, both tracked 8%,
-# in a 25 pt pill with 9 pt padding inside its 2 pt outline (11 pt in all), a 6 pt key-value gap, 8 pt between
-# pills and a 2 pt ink-soft outline; the row sits on the byline's box.
-meta_size = 0.706
-meta_tracking = 0.08
-pill_rise = 0.599
+# Metadata: `Score/MetaLabel` in the soft ink and its value in the ink, SF
+# Pro Semibold 11 pt tracked 12%, a 6 pt key-value gap and 22 pt between
+# items, on the byline's baseline with no outline (`meta_pad`, `meta_gap`,
+# `meta_stroke`; a stroke and padding above zero draw each as a capsule).
+# The `pill_*` keys below size search's filter pills, which are controls
+# and keep their capsules.
+meta_size = 0.647
+meta_tracking = 0.12
+pill_rise = 0.23
 meta_row = 1.9
 pill_height = 1.471
 pill_pad = 0.647
 pill_gap = 0.471
 pill_kv_gap = 0.353
 pill_stroke = 0.118
-diagram_name_size = 0.78
-diagram_mark_size = 0.42
+meta_pad = 0.0
+meta_gap = 1.3
+meta_stroke = 0.0
+diagram_name_size = 0.706
+diagram_mark_size = 0.47
 diagram_string_gap = 0.54
 diagram_fret_gap = 0.6
 diagram_frets = 4

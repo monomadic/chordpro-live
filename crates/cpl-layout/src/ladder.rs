@@ -758,6 +758,7 @@ mod tests {
             header_reference_size: 10.0,
             title_size: PAGE.title_size,
             subtitle_size: PAGE.subtitle_size,
+            comment_size: 1.0,
             label_size: 0.7,
             chord_size: 0.8,
             chord_weight: 590,

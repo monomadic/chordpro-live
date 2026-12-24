@@ -7,14 +7,24 @@ unsafe extern "C" {
         size: f64,
         scale: f64,
         weight: c_int,
-        mono: c_int,
+        face: c_int,
         kern: f64,
         out_w: *mut c_int,
         out_h: *mut c_int,
         out_baseline: *mut c_int,
     ) -> *mut c_uchar;
     fn sb_text_free(p: *mut c_uchar);
-    fn sb_text_width(utf8: *const c_char, size: f64, weight: c_int, mono: c_int) -> f64;
+    fn sb_text_width(utf8: *const c_char, size: f64, weight: c_int, face: c_int) -> f64;
+}
+
+/// The shim's number for a face (`SB_*` in text_shim.m).
+fn face_code(face: Face) -> c_int {
+    match face {
+        Face::System => 0,
+        Face::Monospace => 1,
+        Face::Serif => 2,
+        Face::SerifItalic => 3,
+    }
 }
 
 /// Pixels of slack the shim puts on each side of a raster (`pad` in text_shim.m).
@@ -63,7 +73,7 @@ impl CoreText {
                 size_pt as f64,
                 scale as f64,
                 weight as c_int,
-                i32::from(face == Face::Monospace),
+                face_code(face),
                 kern_pt as f64,
                 &mut width,
                 &mut height,
@@ -96,7 +106,7 @@ impl Measure for CoreText {
                 text.as_ptr(),
                 size_pt as f64,
                 weight as c_int,
-                i32::from(face == Face::Monospace),
+                face_code(face),
             ) as f32
         }
     }

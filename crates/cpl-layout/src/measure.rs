@@ -11,8 +11,15 @@ pub trait Measure {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
+    /// The system sans (SF Pro): the page's apparatus — chords, labels,
+    /// metadata, diagrams, the status strip.
     System,
+    /// The system monospace (SF Mono): tablature and grids only.
     Monospace,
+    /// The system serif (New York): the words — title and lyrics.
+    Serif,
+    /// Its italic: the byline and performance directions.
+    SerifItalic,
 }
 
 /// What a run of text is. The role alone fixes its face, weight and em size,
@@ -58,6 +65,8 @@ pub struct Metrics {
     pub header_reference_size: f32,
     pub title_size: f32,
     pub subtitle_size: f32,
+    /// A `{comment}` direction, in body sizes (`Score/Direction`).
+    pub comment_size: f32,
     pub label_size: f32,
     pub chord_size: f32,
     /// Chord name weight, stacked and inline (the mock's `Page/Chord`).
@@ -81,21 +90,22 @@ pub struct Metrics {
 impl Metrics {
     pub fn style(&self, role: Role) -> Style {
         let (size, weight, face, tracking) = match role {
-            Role::Title => (self.title_size, 700, Face::System, 0.0),
-            Role::Subtitle => (self.subtitle_size, 400, Face::System, 0.0),
-            // The mock's `Page/Label` (SF Pro Bold, tracked) and `Page/Chord`
-            // (SF Pro at `chord_weight`): proportional, as the lyrics are.
-            Role::Label => (self.label_size, 700, Face::System, self.label_tracking),
+            // Two families, as an engraved lead sheet: the serif sets the
+            // words (`Score/Title`, `Score/Byline`, `Score/Lyric`,
+            // `Score/Direction`), the sans sets everything a player reads as
+            // notation (`Score/Chord`, `Score/Label`, `Score/Meta*`).
+            Role::Title => (self.title_size, 600, Face::Serif, 0.0),
+            Role::Subtitle => (self.subtitle_size, 400, Face::SerifItalic, 0.0),
+            Role::Label => (self.label_size, 600, Face::System, self.label_tracking),
             Role::Chord => (self.chord_size, self.chord_weight, Face::System, 0.0),
-            Role::Lyric => (1.0, 400, Face::System, 0.0),
+            Role::Lyric => (1.0, 400, Face::Serif, 0.0),
             Role::InlineChord => (self.inline_chord_size, self.chord_weight, Face::System, 0.0),
             Role::Tab => (self.tab_size, 400, Face::Monospace, 0.0),
-            Role::Comment => (1.0, 600, Face::System, 0.0),
-            // The mock's `Page/Meta` (SF Pro Heavy) and `MetaValue` (Medium).
-            Role::PillLabel => (self.meta_size, 860, Face::System, self.meta_tracking),
-            Role::PillValue => (self.meta_size, 510, Face::System, self.meta_tracking),
-            Role::DiagramName => (self.diagram_name_size, 600, Face::Monospace, 0.0),
-            Role::DiagramMark => (self.diagram_mark_size, 400, Face::Monospace, 0.0),
+            Role::Comment => (self.comment_size, 400, Face::SerifItalic, 0.0),
+            Role::PillLabel => (self.meta_size, 600, Face::System, self.meta_tracking),
+            Role::PillValue => (self.meta_size, 600, Face::System, self.meta_tracking),
+            Role::DiagramName => (self.diagram_name_size, 700, Face::System, 0.0),
+            Role::DiagramMark => (self.diagram_mark_size, 500, Face::System, 0.0),
         };
         Style {
             size,
@@ -485,11 +495,17 @@ pub fn measure_song(song: &Song, metrics: &Metrics, measure: &impl Measure) -> M
                     _ => song.first_meta(name)?,
                 }
                 .trim();
+                // A transposed song says so where the key is read: `Bm +2`.
+                let value = if *name == "key" && song.transpose != 0 && !value.is_empty() {
+                    format!("{value} {}", cpl_song::transpose::signed(song.transpose))
+                } else {
+                    value.to_owned()
+                };
                 (!value.is_empty()).then(|| MeasuredPill {
                     label: label.to_string(),
                     label_width: m.em(label, Role::PillLabel),
-                    value: value.to_owned(),
-                    value_width: m.em(value, Role::PillValue),
+                    value_width: m.em(&value, Role::PillValue),
+                    value,
                 })
             })
             .collect(),
@@ -740,6 +756,7 @@ mod tests {
             header_reference_size: 20.0,
             title_size: 2.0,
             subtitle_size: 1.0,
+            comment_size: 1.0,
             label_size: 1.0,
             chord_size: 1.0,
             chord_weight: 590,

@@ -1,5 +1,6 @@
 //! Headless song-page composition. No window or GPU types cross this boundary.
 
+pub mod keys;
 pub mod library;
 pub mod search;
 mod setlist;
@@ -205,6 +206,8 @@ pub struct Config {
     pub header_size: f32,
     pub title_size: f32,
     pub subtitle_size: f32,
+    /// A `{comment}` direction, in body sizes (`Score/Direction`).
+    pub comment_size: f32,
     pub label_size: f32,
     pub chord_size: f32,
     pub chord_weight: f32,
@@ -267,6 +270,13 @@ pub struct Config {
     pub pill_gap: f32,
     pub pill_kv_gap: f32,
     pub pill_stroke: f32,
+    /// The page's metadata items (`Score/Meta*`): padding inside each, the
+    /// gap between them, and an outline, all in header sizes. Zero padding
+    /// and outline set them as plain text; search's filter pills keep
+    /// `pill_pad`, `pill_gap` and `pill_stroke`.
+    pub meta_pad: f32,
+    pub meta_gap: f32,
+    pub meta_stroke: f32,
     /// Chord diagrams, in body sizes: name and mark text, string and fret
     /// spacing, fret rows shown, the name, mark and finger rows, the gaps
     /// between diagrams, rows and above them, and the grid line, nut and
@@ -423,7 +433,9 @@ impl Config {
                 .trim()
                 .parse()
                 .map_err(|_| format!("line {}: expected number", index + 1))?;
-            if !value.is_finite() || value <= 0.0 {
+            // An outline and its padding may be zero: no capsule is drawn.
+            let may_be_zero = matches!(key, "meta_stroke" | "meta_pad");
+            if !value.is_finite() || value < 0.0 || (value == 0.0 && !may_be_zero) {
                 return Err(format!("line {}: value must be positive", index + 1));
             }
             if values.insert(key.to_owned(), value).is_some() {
@@ -516,6 +528,7 @@ impl Config {
             header_size: take!("header_size"),
             title_size: take!("title_size"),
             subtitle_size: take!("subtitle_size"),
+            comment_size: take!("comment_size"),
             label_size: take!("label_size"),
             chord_size: take!("chord_size"),
             chord_weight: take!("chord_weight"),
@@ -564,6 +577,9 @@ impl Config {
             pill_gap: take!("pill_gap"),
             pill_kv_gap: take!("pill_kv_gap"),
             pill_stroke: take!("pill_stroke"),
+            meta_pad: take!("meta_pad"),
+            meta_gap: take!("meta_gap"),
+            meta_stroke: take!("meta_stroke"),
             diagram_name_size: take!("diagram_name_size"),
             diagram_mark_size: take!("diagram_mark_size"),
             diagram_string_gap: take!("diagram_string_gap"),
@@ -688,6 +704,7 @@ impl Config {
             header_reference_size: self.header_size,
             title_size: self.title_size,
             subtitle_size: self.subtitle_size,
+            comment_size: self.comment_size,
             label_size: self.label_size,
             chord_size: self.chord_size,
             chord_weight: self.chord_weight as u16,
@@ -730,9 +747,9 @@ enum Hints {
 }
 
 const HINTS: [&str; 3] = [
-    "[ ] transpose     v view     i invert     / search",
-    "↑ ↓ scroll     v view     i invert     / search",
-    "Space turn     v view     i invert     / search",
+    "[ ] transpose     v view     / search     ? keys",
+    "↑ ↓ scroll     v view     / search     ? keys",
+    "Space turn     v view     / search     ? keys",
 ];
 
 const STATUS_SEPARATOR: &str = "   ·   ";
@@ -902,8 +919,8 @@ impl App {
             title_leading: c.title_leading,
             meta_row: c.meta_row,
             pill_height: c.pill_height,
-            pill_pad: c.pill_pad,
-            pill_gap: c.pill_gap,
+            pill_pad: c.meta_pad,
+            pill_gap: c.meta_gap,
             pill_kv_gap: c.pill_kv_gap,
             meta_size: c.meta_size,
             pill_rise: c.pill_rise,
@@ -1079,6 +1096,9 @@ impl App {
         hints: Hints,
     ) -> Vec<Text> {
         let c = &self.config;
+        // The strip is apparatus, not song: it stays the header's size
+        // however large the page's text grows.
+        let body = body.min(c.header_size);
         let baseline = height - c.margin_bottom - c.status_drop * body;
         let text = |content: String, x: f32| Text {
             group: usize::MAX,
@@ -1110,7 +1130,7 @@ impl App {
     }
 
     /// The key the player reads and the live transpose, as a status item
-    /// with its leading separator: `Am`, or `Bm +2` once transposed. A
+    /// with its leading separator: `Am`, or `Bm +2 from Am` once transposed. A
     /// narrow strip names it only when transposed.
     fn key_status(&self, separator: &str, wide: bool) -> String {
         let song = &self.song;
@@ -1123,6 +1143,11 @@ impl App {
         match (key, song.transpose) {
             (Some(key), 0) if wide => format!("{separator}{key}"),
             (_, 0) => String::new(),
+            // In a wide strip, where it came from too: `Bm +2 from Am`.
+            (Some(key), by) if wide => {
+                let written = cpl_song::transpose::chord(key, -by, Default::default());
+                format!("{separator}{key} {offset} from {written}")
+            }
             (Some(key), _) => format!("{separator}{key} {offset}"),
             (None, _) => format!("{separator}transpose {offset}"),
         }
@@ -1534,8 +1559,8 @@ impl App {
             x,
             baseline,
             size: c.diagram_mark_size * body,
-            weight: 400,
-            face: Face::Monospace,
+            weight: c.metrics().style(Role::DiagramMark).weight,
+            face: c.metrics().style(Role::DiagramMark).face,
             tracking: 0.0,
             ink: Ink::Soft,
         };
@@ -1555,8 +1580,8 @@ impl App {
             x: grid_left + grid_width / 2.0 - diagram.name_width * body / 2.0,
             baseline: top + 0.75 * c.diagram_name_row * body,
             size: c.diagram_name_size * body,
-            weight: 600,
-            face: Face::Monospace,
+            weight: c.metrics().style(Role::DiagramName).weight,
+            face: c.metrics().style(Role::DiagramName).face,
             tracking: 0.0,
             ink: Ink::Accent,
         });
@@ -1680,8 +1705,8 @@ impl App {
                 x: c.margin_x,
                 baseline: c.margin_top + baseline * header_size,
                 size: c.title_size * header_size,
-                weight: 700,
-                face: Face::System,
+                weight: c.metrics().style(Role::Title).weight,
+                face: c.metrics().style(Role::Title).face,
                 tracking: 0.0,
                 ink: Ink::Strong,
             });
@@ -1693,8 +1718,8 @@ impl App {
                 x: c.margin_x + x * header_size,
                 baseline: c.margin_top + baseline * header_size,
                 size: c.subtitle_size * header_size,
-                weight: 400,
-                face: Face::System,
+                weight: c.metrics().style(Role::Subtitle).weight,
+                face: c.metrics().style(Role::Subtitle).face,
                 tracking: 0.0,
                 ink: Ink::Soft,
             });
@@ -1702,24 +1727,28 @@ impl App {
         for (pill, &(x, centre)) in header.pills.iter().zip(&solution.header.pills) {
             let left = c.margin_x + x * header_size;
             let centre = c.margin_top + centre * header_size;
-            frame.shapes.push(Shape {
-                group: 0,
-                x: left,
-                y: centre - c.pill_height * header_size / 2.0,
-                width: m.pill_width(pill) * header_size,
-                height: c.pill_height * header_size,
-                radius: c.pill_height * header_size / 2.0,
-                stroke: Some(c.pill_stroke * header_size),
-                ink: Ink::Soft,
-            });
-            // The mock centres a 21 pt line box in the pill; for SF Pro that
-            // puts the baseline 0.355 of the text size below the middle.
+            // `Score/Meta*` is a plain key and value on the byline's
+            // baseline; a `meta_stroke` above zero draws each as a capsule.
+            if c.meta_stroke > 0.0 {
+                frame.shapes.push(Shape {
+                    group: 0,
+                    x: left,
+                    y: centre - c.pill_height * header_size / 2.0,
+                    width: m.pill_width(pill) * header_size,
+                    height: c.pill_height * header_size,
+                    radius: c.pill_height * header_size / 2.0,
+                    stroke: Some(c.meta_stroke * header_size),
+                    ink: Ink::Soft,
+                });
+            }
+            // The text's baseline sits 0.355 of its size below the middle
+            // of its row, so `pill_rise` of that much puts it on the byline.
             let baseline = centre + 0.355 * c.meta_size * header_size;
             let style = |role| c.metrics().style(role);
             frame.text.push(Text {
                 group: 0,
                 content: pill.label.clone(),
-                x: left + c.pill_pad * header_size,
+                x: left + c.meta_pad * header_size,
                 baseline,
                 size: c.meta_size * header_size,
                 weight: style(Role::PillLabel).weight,
@@ -1730,7 +1759,7 @@ impl App {
             frame.text.push(Text {
                 group: 0,
                 content: pill.value.clone(),
-                x: left + (c.pill_pad + pill.label_width + c.pill_kv_gap) * header_size,
+                x: left + (c.meta_pad + pill.label_width + c.pill_kv_gap) * header_size,
                 baseline,
                 size: c.meta_size * header_size,
                 weight: style(Role::PillValue).weight,
@@ -1748,7 +1777,7 @@ impl App {
                 height: c.header_rule * header_size,
                 radius: 0.0,
                 stroke: None,
-                ink: Ink::Faint,
+                ink: Ink::Strong,
             });
         }
         for (diagram, &(x, top)) in header.diagrams.iter().zip(&solution.header.diagrams) {
@@ -2388,7 +2417,7 @@ mod tests {
         let app = app(
             "{title: Test}\n{start_of_chorus: A}\n[C]Echo\n[G]Again\n{end_of_chorus}\n{start_of_chorus: A}\n[C]Echo\n[G]Again\n{end_of_chorus}",
         );
-        let frame = at_step(&app, 150.0, 6);
+        let frame = at_step(&app, 180.0, 6);
         assert_eq!(count(&frame, "Echo"), 2);
         assert_eq!(count(&frame, "Again"), 1);
     }
@@ -2627,7 +2656,7 @@ mod tests {
         );
         let song = cpl_song::parse(source).song.transposed(2);
         let up = App::new(song, Config::default(), Polarity::Light, &Fixed);
-        assert!(status(&up, 1000.0).starts_with("FIT   ·   Bm +2   ·   "));
+        assert!(status(&up, 1000.0).starts_with("FIT   ·   Bm +2 from Am   ·   "));
         assert!(status(&up, 400.0).starts_with("FIT  ·  Bm +2  ·  28 pt"));
         let keyless = cpl_song::parse("{title: T}\n[C]Hi").song.transposed(-3);
         let keyless = App::new(keyless, Config::default(), Polarity::Light, &Fixed);
@@ -2641,10 +2670,10 @@ mod tests {
         let comment = find(&frame, "Repeat x2");
         let lyric = find(&frame, "Alpha");
         assert_eq!(comment.ink, Ink::Soft);
-        assert_eq!(comment.size, lyric.size);
-        assert_eq!(comment.x, lyric.x);
-        assert!(comment.weight > lyric.weight);
         let c = app.config();
+        assert_eq!(comment.size, c.comment_size * lyric.size);
+        assert_eq!(comment.x, lyric.x);
+        assert_eq!(comment.face, Face::SerifItalic);
         let advance = (c.line_height + c.section_gap + c.inline_lyric_baseline - c.lyric_baseline)
             * lyric.size;
         assert!((comment.baseline - lyric.baseline - advance).abs() < 0.01);
@@ -2670,7 +2699,7 @@ mod tests {
     #[test]
     fn a_recalled_chorus_collapses_at_step_eight() {
         let app = app("{title: Test}\n{soc: A}\n[C]Echo\n[G]Again\n{eoc}\n{chorus}");
-        let frame = at_step(&app, 150.0, 6);
+        let frame = at_step(&app, 180.0, 6);
         assert_eq!(count(&frame, "Echo"), 2);
         assert_eq!(count(&frame, "Again"), 1);
     }
@@ -2830,7 +2859,7 @@ mod tests {
         let title_rows: Vec<&Text> = tall
             .text
             .iter()
-            .filter(|t| t.weight == 700 && t.group == 0)
+            .filter(|t| t.face == Face::Serif && t.group == 0)
             .collect();
         assert!(title_rows.len() > 1, "the title wraps");
         for row in &title_rows {
