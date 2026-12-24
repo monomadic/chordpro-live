@@ -5,14 +5,14 @@
 //! It is the header's diagram row drawn again at a larger unit, so it
 //! follows the live transpose and the song's `{define}`s as the page does.
 
-use crate::{App, Face, Frame, Ink, Measure, Shape, Text};
+use crate::{App, Face, Frame, Ink, Measure, Shape, Text, keys};
 
 /// Between the parts of the line under the heading and of the note.
 const SEPARATOR: &str = "  ·  ";
 /// Between the status strip's items, as on the song page.
 const STATUS_SEPARATOR: &str = "   ·   ";
 /// The status strip's key hints.
-const HINTS: &str = "[ ] transpose     c or Esc back";
+const HINTS: &[keys::Row] = &[(&["[", "]"], "transpose"), (&["C", "Esc"], "back")];
 
 impl App {
     /// The chords screen at `width` by `height` points. Diagrams take the
@@ -99,7 +99,7 @@ impl App {
         let count = header.diagrams.len();
         let left = format!("CHORDS{STATUS_SEPARATOR}{count} in song{STATUS_SEPARATOR}guitar");
         let left_width = measure.width(&left, status_size, 400, Face::System);
-        let hints_width = measure.width(HINTS, status_size, 400, Face::System);
+        let hints = keys::Strip::new(HINTS, &keys::Caps::new(c, 1.0), status_size, measure);
         out.text.push(text(
             left,
             c.margin_x,
@@ -109,16 +109,15 @@ impl App {
             Face::System,
             Ink::Soft,
         ));
-        if left_width + 2.0 * c.header_size + hints_width <= content_width {
-            out.text.push(text(
-                HINTS.into(),
-                width - c.margin_x - hints_width,
+        if left_width + 2.0 * c.header_size + hints.width <= content_width {
+            hints.place(
+                width - c.margin_x,
                 status_baseline,
-                status_size,
-                400,
-                Face::System,
-                Ink::Soft,
-            ));
+                1.0,
+                usize::MAX,
+                &mut out.text,
+                &mut out.shapes,
+            );
         }
 
         // What the diagrams do not say for themselves: which voicings are
@@ -271,7 +270,8 @@ mod tests {
         assert!(name(&tight, "A").size < name(&roomy, "A").size);
         assert!(name(&tight, "G7").baseline > name(&tight, "A").baseline);
         let strip = 480.0 - config.margin_bottom - config.status_height * config.header_size;
-        for shape in &tight.shapes {
+        // The strip's own key caps aside.
+        for shape in tight.shapes.iter().filter(|s| s.group != usize::MAX) {
             assert!(shape.y + shape.height <= strip + 1.0, "{shape:?}");
         }
     }

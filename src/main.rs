@@ -502,12 +502,16 @@ impl Worker {
             for item in &mut text {
                 item.baseline -= height - strip;
             }
+            let mut shapes = scroll.status_shapes;
+            for shape in &mut shapes {
+                shape.y -= height - strip;
+            }
             let frame = Frame {
                 width,
                 height: strip,
                 polarity: request.polarity,
                 text,
-                shapes: Vec::new(),
+                shapes,
                 fits: false,
                 columns: 1,
                 ladder_step: 10,

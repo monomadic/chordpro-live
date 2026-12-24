@@ -197,6 +197,8 @@ pub struct ScrollView {
     /// The status strip of a scrolling page: where you are on the left, key
     /// hints on the right when there is room. A fitted page draws its own.
     pub status: Vec<Text>,
+    /// The caps of those hints' keys.
+    pub status_shapes: Vec<Shape>,
 }
 
 #[derive(Debug, Clone)]
@@ -792,11 +794,11 @@ pub struct App {
     pub polarity: Polarity,
     /// The viewer's tablature choice; `set_tabs` changes it.
     tabs: Tabs,
-    /// Each `HINTS` line's width at every body size the page may take, and a
-    /// generous width per status character, in em of the body, so composing
-    /// never measures. System text narrows as it grows, so one size is not
-    /// enough to set the hints flush with the right margin.
-    hint_widths: Vec<(f32, [f32; 4])>,
+    /// Each `HINTS` line laid out at every size the status strip may take,
+    /// and a generous width per status character, in em of the body, so
+    /// composing never measures. System text narrows as it grows, so one
+    /// size is not enough to set the hints flush with the right margin.
+    hints: Vec<(f32, [keys::Strip; 4])>,
     status_char: f32,
 }
 
@@ -808,19 +810,39 @@ enum Hints {
     Page,
 }
 
-/// The last is what a strip too narrow for its own line keeps: where the
-/// rest are listed.
-const HINTS: [&str; 4] = [
-    "[ ] transpose     c chords     v view     / search     ? keys",
-    "↑ ↓ scroll     c chords     v view     / search     ? keys",
-    "Space turn     c chords     v view     / search     ? keys",
-    "? keys",
+/// What every song page's strip lists after its mode's own keys.
+macro_rules! hints {
+    ($($own:expr),*) => {
+        &[
+            $($own,)*
+            (&["C"], "chords"),
+            (&["V"], "view"),
+            (&["/"], "search"),
+            (&["?"], "keys"),
+        ]
+    };
+}
+
+/// The keys are named as the keys screen names them. The last is what a
+/// strip too narrow for its own line keeps: where the rest are listed.
+const HINTS: [&[keys::Row]; 4] = [
+    hints!((&["[", "]"], "transpose")),
+    hints!((&["↑", "↓"], "scroll")),
+    hints!((&["Space"], "turn")),
+    &[(&["?"], "keys")],
 ];
 
 const STATUS_SEPARATOR: &str = "   ·   ";
 
 /// Status text whose width stands in for any status line's, per character.
 const STATUS_PROBE: &str = "FIT   ·   SCROLL   ·   PAGE 2 / 3   ·   stand 28 pt   ·   CHORUS";
+
+/// Every `HINTS` line for a strip whose body is `body`: its words at the
+/// strip's size, its caps the keys screen's when the strip is full size.
+fn status_hints(config: &Config, body: f32, measure: &dyn Measure) -> [keys::Strip; 4] {
+    let caps = keys::Caps::new(config, body / config.header_size);
+    HINTS.map(|rows| keys::Strip::new(rows, &caps, config.status_size * body, measure))
+}
 
 enum PreparedPage {
     Fit(Frame),
@@ -900,14 +922,11 @@ impl App {
             ));
         }
         let status_pt = config.status_size * config.body_size;
-        let hint_widths = std::iter::once(config.body_size)
+        let hints = std::iter::once(config.body_size)
             .chain(larger.iter().map(|(size, _)| *size))
             .map(|body| {
-                let pt = config.status_size * body;
-                (
-                    body,
-                    HINTS.map(|hint| measure.width(hint, pt, 400, Face::System) / body),
-                )
+                let body = body.min(config.header_size);
+                (body, status_hints(&config, body, measure))
             })
             .collect();
         let status_char = measure.width(STATUS_PROBE, status_pt, 400, Face::System)
@@ -922,7 +941,7 @@ impl App {
             prepared: RefCell::new(None),
             polarity,
             tabs: Tabs::default(),
-            hint_widths,
+            hints,
             status_char,
         }
     }
@@ -1084,6 +1103,7 @@ impl App {
                 max_offset: 0.0,
                 band: (0.0, height),
                 status: Vec::new(),
+                status_shapes: Vec::new(),
             },
             PreparedPage::Scroll {
                 bounds,
@@ -1139,19 +1159,22 @@ impl App {
                 } else {
                     Hints::Scroll
                 };
-                let status = self.status_texts(width, height, body, content, hints);
+                let (status, status_shapes) =
+                    self.status_texts(width, height, body, content, hints);
                 ScrollView {
                     offset,
                     max_offset: *max_offset,
                     band,
                     status,
+                    status_shapes,
                 }
             }
         }
     }
 
     /// The status strip: `left` at the margin and, when both fit with two em
-    /// between them, the key hints ending at the right margin.
+    /// between them, the key hints ending at the right margin, with the
+    /// caps of their keys.
     fn status_texts(
         &self,
         width: f32,
@@ -1159,7 +1182,7 @@ impl App {
         body: f32,
         left: String,
         hints: Hints,
-    ) -> Vec<Text> {
+    ) -> (Vec<Text>, Vec<Shape>) {
         let c = &self.config;
         // The strip is apparatus, not song: it stays the header's size
         // however large the page's text grows.
@@ -1176,25 +1199,32 @@ impl App {
             tracking: 0.0,
             ink: Ink::Soft,
         };
-        let (_, widths) = self
-            .hint_widths
+        let (measured, strips) = self
+            .hints
             .iter()
             .min_by(|a, b| (a.0 - body).abs().total_cmp(&(b.0 - body).abs()))
             .expect("the floor is always measured");
+        let scale = body / measured;
         let left_width = left.chars().count() as f32 * self.status_char * body;
         let room = width - 2.0 * c.margin_x - left_width - 2.0 * body;
         let mut status = vec![text(left, c.margin_x)];
+        let mut shapes = Vec::new();
         // The mode's own hints, else only where every key is listed.
-        if let Some(hint) = [hints as usize, HINTS.len() - 1]
+        if let Some(strip) = [hints as usize, HINTS.len() - 1]
             .into_iter()
-            .find(|&hint| widths[hint] * body <= room)
+            .map(|hint| &strips[hint])
+            .find(|strip| strip.width * scale <= room)
         {
-            status.push(text(
-                HINTS[hint].to_owned(),
-                width - c.margin_x - widths[hint] * body,
-            ));
+            strip.place(
+                width - c.margin_x,
+                baseline,
+                scale,
+                usize::MAX,
+                &mut status,
+                &mut shapes,
+            );
         }
-        status
+        (status, shapes)
     }
 
     /// The key the player reads and the live transpose, as a status item
@@ -1441,6 +1471,7 @@ impl App {
         let mut long = self.compose(width, height, body, measured, &long);
         // The long page's status strip belongs below its viewport.
         long.text.retain(|item| item.group != usize::MAX);
+        long.shapes.retain(|shape| shape.group != usize::MAX);
         let content_end = height - c.margin_bottom - c.status_height * body;
         let last_baseline = long
             .text
@@ -2305,8 +2336,9 @@ impl App {
         } else {
             format!("PAGE NEEDED{STATUS_SEPARATOR}stand {} pt", body)
         };
-        let status = self.status_texts(width, height, body, status, Hints::Fit);
+        let (status, shapes) = self.status_texts(width, height, body, status, Hints::Fit);
         frame.text.extend(status);
+        frame.shapes.extend(shapes);
         frame
     }
 }
@@ -3215,15 +3247,19 @@ mod tests {
         // The tallest window that needs step 4 has no diagram shapes.
         let without = at_step(&app, 900.0, 4);
         assert_eq!(count(&without, "5fr"), 0);
-        // Only the header rule is left: no grid lines, nut or dots.
+        // Only the header rule is left, the status strip's key caps aside:
+        // no grid lines, nut or dots.
         let rule = app.config().header_rule;
+        let page: Vec<&Shape> = without
+            .shapes
+            .iter()
+            .filter(|s| s.group != usize::MAX)
+            .collect();
         assert!(
-            without
-                .shapes
-                .iter()
+            page.iter()
                 .all(|s| s.stroke.is_none() && s.radius == 0.0 && s.height <= rule * 17.0 * 2.0)
         );
-        assert_eq!(without.shapes.len(), 1);
+        assert_eq!(page.len(), 1);
     }
 
     #[test]
