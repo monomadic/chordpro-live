@@ -69,8 +69,12 @@ viewport.
 
 A shown tab section draws each system of its staves (see
 [layout](layout.md)) as one group: its rows in the monospaced face at
-`tab_size`, in the soft ink, `tab_inset` right of a faint rule `tab_rule`
-wide that runs down the system's rows. Rows are `tab_row` apart, with the
+`tab_size`, in the soft ink, `tab_inset` from the column's edge. A staff
+line's dashes and bar lines are not set as type: each run of dashes is a
+faint hairline `tab_rule` thick, `tab_line_rise` above the row's baseline,
+and each column of bars is one rule down the strings that carry it, so
+fret numbers sit in the gaps of their string. Text rows over or under the
+staff are set whole. Rows are `tab_row` apart, with the
 baseline at `tab_baseline`, and systems are `tab_system_gap` apart. A
 paged or scrolled view therefore never cuts a system. A folded tab draws its
 label and a faint `· FOLDED` cue, or `FOLDED` in the column when the label
@@ -149,8 +153,10 @@ the marks are soft.
 
 The macOS host handles `e` outside search by sending the displayed setlist
 ID and song index to the worker. It resolves that song's source path, ignores
-stale setlists and built-in samples, and launches `$EDITOR` (or `vi`) in
-Terminal on a separate thread. Editor arguments and quoting are interpreted
+stale setlists and built-in samples, and on a separate thread runs the
+config's `[edit] command` from the user's login shell, or, when that is
+empty, `[edit] terminal_command` (else `$EDITOR`, else `vi`) in Terminal.
+`{file}` in either stands for the path; without it the path is appended. Editor arguments and quoting are interpreted
 by the user's shell; the absolute filename is separately shell-quoted. The
 window and page worker keep running. Reopen the song from search to load
 saved edits; this handoff does not automatically reload the active page.

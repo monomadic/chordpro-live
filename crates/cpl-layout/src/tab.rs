@@ -32,6 +32,9 @@ pub struct Staff {
 #[derive(Debug, Clone, PartialEq)]
 pub struct System {
     pub rows: Vec<String>,
+    /// Which rows are staff lines, index-aligned with `rows`; none of them
+    /// in a system that is only a note written beside the staff.
+    pub lines: Vec<bool>,
     pub columns: usize,
 }
 
@@ -293,7 +296,7 @@ impl Staff {
             0
         };
         let (from, to) = (if after == 0 { 0 } else { self.cut(after) }, self.cut(end));
-        let rows: Vec<String> = self
+        let (rows, lines): (Vec<String>, Vec<bool>) = self
             .rows
             .iter()
             .zip(&self.lines)
@@ -305,7 +308,8 @@ impl Staff {
                     text.extend(row.iter().take(end).skip(start));
                     let text = text.trim_end();
                     // A note keeps only the rows it is written on.
-                    return (!(words_only && text.is_empty())).then(|| text.to_owned());
+                    return (!(words_only && text.is_empty()))
+                        .then(|| (text.to_owned(), !words_only));
                 }
                 // Text keeps each word whole in the system where it falls,
                 // at its column relative to the staff.
@@ -319,15 +323,19 @@ impl Staff {
                     text.extend(&row[ws..we]);
                 }
                 // Text with nothing in this system takes no row.
-                (!text.is_empty()).then(|| text.into_iter().collect())
+                (!text.is_empty()).then(|| (text.into_iter().collect(), false))
             })
-            .collect();
+            .unzip();
         let columns = rows
             .iter()
             .map(|row| row.chars().count())
             .max()
             .unwrap_or(0);
-        System { rows, columns }
+        System {
+            rows,
+            lines,
+            columns,
+        }
     }
 }
 

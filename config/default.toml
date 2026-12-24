@@ -107,8 +107,13 @@ tab_size = 0.78
 tab_row = 1.08
 tab_baseline = 0.82
 tab_system_gap = 0.6
-tab_inset = 0.7
-tab_rule = 0.05
+# Tablature is drawn as a staff: `tab_rule` is the weight of its strings
+# and bar lines, ruled `tab_line_rise` above each row's baseline so they
+# pass through the middle of the fret numbers. `tab_inset` indents the
+# staff from the column's left edge.
+tab_inset = 0
+tab_rule = 0.045
+tab_line_rise = 0.27
 # The status strip: `Page/Status`, SF Pro 12/21 pt in ink-soft, 16 pt under
 # the body, its baseline 6.2 pt above the bottom margin, key hints at the right.
 status_height = 2.176
@@ -139,3 +144,14 @@ search_rescan_seconds = 2
 # A leading `~` is the home folder.
 folders = []
 app_folder = "~/Music/ChordPro"
+
+[edit]
+# What `e` runs on the current song's file. `command` is run straight from
+# your login shell, for an editor with its own window: "zed", "code -w",
+# "open -a TextEdit". `{file}` stands for the quoted path wherever the
+# command needs it; without it the path is added at the end.
+command = ""
+# An editor that needs a terminal ("nvim", "hx") goes here instead and is
+# run in Terminal. Used when `command` is empty; itself empty, it is
+# $EDITOR, else vi.
+terminal_command = ""

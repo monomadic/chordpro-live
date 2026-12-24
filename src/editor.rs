@@ -13,12 +13,41 @@ fn command(editor: &str, path: &Path) -> io::Result<String> {
         editor
     };
     // The editor is a user-provided shell command; the filename is always data.
-    Ok(format!("{editor} '{}'", path.replace('\'', "'\\''")))
+    let quoted = format!("'{}'", path.replace('\'', "'\\''"));
+    Ok(if editor.contains("{file}") {
+        editor.replace("{file}", &quoted)
+    } else {
+        format!("{editor} {quoted}")
+    })
 }
 
-pub fn open(path: &Path) -> io::Result<()> {
-    let editor = std::env::var("EDITOR").unwrap_or_default();
+/// Opens `path` as the config's `[edit]` table says: `direct` from the
+/// login shell when it is set, else `terminal` (else `$EDITOR`, else `vi`)
+/// in Terminal.
+pub fn open(path: &Path, direct: &str, terminal: &str) -> io::Result<()> {
+    if !direct.trim().is_empty() {
+        return spawn(&command(direct, path)?);
+    }
+    let editor = if terminal.trim().is_empty() {
+        std::env::var("EDITOR").unwrap_or_default()
+    } else {
+        terminal.to_owned()
+    };
     launch(&command(&editor, path)?)
+}
+
+/// Runs `command` in the user's login shell, so an app started from Finder
+/// still finds what their profile puts on `PATH`, and does not wait for it.
+fn spawn(command: &str) -> io::Result<()> {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
+    let mut child = Command::new(shell)
+        .args(["-l", "-c", command])
+        .stdin(std::process::Stdio::null())
+        .spawn()?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
 
 fn launch(command: &str) -> io::Result<()> {
@@ -60,6 +89,9 @@ mod tests {
             path.canonicalize().unwrap().to_str().unwrap()
         );
         assert!(super::command("  ", &path).unwrap().starts_with("vi "));
+        // `{file}` places the path; nothing is added at the end.
+        let placed = super::command("printf '%s' {file} --wait", &path).unwrap();
+        assert!(placed.ends_with("' --wait") && !placed.contains("{file}"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

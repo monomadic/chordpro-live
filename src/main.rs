@@ -603,9 +603,11 @@ impl Worker {
             return; // Built-in samples have no source file.
         };
         let path = file.path.clone();
+        let direct = self.config.edit_command.clone();
+        let terminal = self.config.edit_terminal_command.clone();
         std::thread::spawn(move || {
-            if let Err(error) = editor::open(&path) {
-                eprintln!("could not open {} in $EDITOR: {error}", path.display());
+            if let Err(error) = editor::open(&path, &direct, &terminal) {
+                eprintln!("could not open {} in the editor: {error}", path.display());
             }
         });
     }
@@ -1060,14 +1062,19 @@ fn default_store_path() -> Option<PathBuf> {
 
 /// The page config: the bundled defaults, with the user's `config.toml` laid
 /// over them when there is one. The file is `--config PATH`, else
-/// `$CPL_CONFIG`, else `config.toml` beside the sidecar in Application
-/// Support, read only if it exists. A file named on purpose must exist.
+/// `$CPL_CONFIG`, else `~/.config/chordprolive.toml`, else `config.toml`
+/// beside the sidecar in Application Support, read only if it exists. A file named on purpose must exist.
 /// `--floor` then sets the readability floor over whatever the file says.
 fn load_config(path: Option<PathBuf>, floor: Option<f32>) -> Result<Config, String> {
     let named = path.or_else(|| env::var_os("CPL_CONFIG").map(PathBuf::from));
     let path = named.clone().or_else(|| {
-        let home = env::var_os("HOME")?;
-        Some(PathBuf::from(home).join("Library/Application Support/chordpro-live/config.toml"))
+        let home = PathBuf::from(env::var_os("HOME")?);
+        let dotfile = home.join(".config/chordprolive.toml");
+        Some(if dotfile.exists() {
+            dotfile
+        } else {
+            home.join("Library/Application Support/chordpro-live/config.toml")
+        })
     });
     let config = match path {
         Some(path) if named.is_some() || path.exists() => {
@@ -1752,7 +1759,8 @@ usage: chordpro-live                      open the library of the current folder
        chordpro-live <folder>             open every ChordPro file in a folder
        chordpro-live [page|page-dark|page-inline|page-scroll]
                                           open a built-in sample page
-     Press e to open the current file in $EDITOR (or vi), in Terminal.
+     Press e to open the current file in the config's [edit] command, else
+     in $EDITOR (or vi) in Terminal.
      Options come after the songs:
        --dark                             open white on black (`i` toggles)
        --size 980x720                     set the window size in logical points
@@ -1769,10 +1777,11 @@ usage: chordpro-live                      open the library of the current folder
        --store lib.toml                   keep ratings and tags in another sidecar
        --floor 10                         let body text go down to 10 pt before
                                           the page compacts or scrolls
-       --config my.toml                   lay my.toml's [page] and [library]
-                                          keys over the defaults (else
-                                          $CPL_CONFIG, else config.toml in
-                                          Application Support)
+       --config my.toml                   lay my.toml's [page], [library] and
+                                          [edit] keys over the defaults (else
+                                          $CPL_CONFIG, else
+                                          ~/.config/chordprolive.toml, else
+                                          config.toml in Application Support)
        chordpro-live print <song.cho>     print the parsed lyrics
        chordpro-live render <song.cho|sample> --out page.png [--size 980x720]
            [--scale 1|2] [--dark] [--scroll P | --page N] [--tabs show|fold]

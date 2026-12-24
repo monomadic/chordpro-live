@@ -21,8 +21,8 @@ away the least important elements in a fixed order, and when that is not enough
 it scrolls or pages. Lyrics outrank chords. A singer should be able to follow
 the words the way they follow a karaoke line. Around the page sit a library
 search with tags and ratings, and a chord viewer. It is not an editor and never
-writes a `.cho` file. Pressing `e` opens the current source file in `$EDITOR`
-(falling back to `vi`) in macOS Terminal. This is an external handoff; the
+writes a `.cho` file. Pressing `e` opens the current source file in the config's
+`[edit] command`, else in `$EDITOR` (falling back to `vi`) in macOS Terminal. This is an external handoff; the
 page stays unchanged until the song is reopened through the library.
 
 It is the third sibling of three local projects and borrows from each:
@@ -225,8 +225,10 @@ Least destructive first:
 5. Tablature sections fold to their label, which says `FOLDED`.
    **Settled (2026-10-29): tablature is a part for the player, not the
    singer's text.** It is set in the monospaced face at `tab_size` (0.78 of
-   the body) in the soft ink, beside a faint rule, so it never outweighs the
-   words; its first rendering at body size and strong ink overwhelmed them.
+   the body) in the soft ink, so it never outweighs the words. Since
+   2026-12-24 it is drawn as a staff, as printed tab is: a faint hairline
+   per string, broken where a fret number sits on it, and bar lines ruled
+   across the strings, in place of typed dashes and bars; its first rendering at body size and strong ink overwhelmed them.
    A staff (consecutive tab lines) is one unit: when it is wider than the
    page it breaks every row at the same column, preferring a bar line,
    otherwise between frets, never inside a fret number or technique, as

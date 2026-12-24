@@ -309,6 +309,9 @@ pub struct Config {
     pub tab_system_gap: f32,
     pub tab_inset: f32,
     pub tab_rule: f32,
+    /// How far above a tab row's baseline its string is ruled, so the line
+    /// runs through the middle of the fret numbers.
+    pub tab_line_rise: f32,
     pub status_height: f32,
     /// Status strip text size, and its baseline above the bottom margin.
     pub status_size: f32,
@@ -336,6 +339,13 @@ pub struct Config {
     /// `[library] app_folder`: the library of a bare launch from Finder,
     /// whose starting folder is `/`, when `library_folders` is empty.
     pub app_library_folder: String,
+    /// `[edit] command`: what `e` runs on the song's file, straight from
+    /// the user's login shell. `{file}` stands for the quoted path, which
+    /// is otherwise added at the end. Empty: `edit_terminal_command`.
+    pub edit_command: String,
+    /// `[edit] terminal_command`: an editor that needs a terminal, run in
+    /// Terminal the same way. Empty: `$EDITOR`, else `vi`.
+    pub edit_terminal_command: String,
 }
 
 /// A `[library]` value: a string or a one-line array of strings.
@@ -359,7 +369,11 @@ impl Default for Config {
 impl Config {
     /// Reads a complete numeric `[page]` table and a complete `[library]`.
     pub fn parse(source: &str) -> Result<Self, String> {
-        Self::from_values(Self::values(source)?, Self::library_values(source)?)
+        Self::from_values(
+            Self::values(source)?,
+            Self::string_values(source, "[library]")?,
+            Self::string_values(source, "[edit]")?,
+        )
     }
 
     /// The bundled defaults with a user's `[page]` and `[library]` tables
@@ -377,11 +391,18 @@ impl Config {
                 None => return Err(format!("unknown page key: {key}")),
             }
         }
-        let mut library = Self::library_values(DEFAULT_CONFIG)?;
-        for (key, value) in Self::library_values(user)? {
+        let mut library = Self::string_values(DEFAULT_CONFIG, "[library]")?;
+        for (key, value) in Self::string_values(user, "[library]")? {
             match library.get_mut(&key) {
                 Some(slot) => *slot = value,
                 None => return Err(format!("unknown library key: {key}")),
+            }
+        }
+        let mut edit = Self::string_values(DEFAULT_CONFIG, "[edit]")?;
+        for (key, value) in Self::string_values(user, "[edit]")? {
+            match edit.get_mut(&key) {
+                Some(slot) => *slot = value,
+                None => return Err(format!("unknown edit key: {key}")),
             }
         }
         if !overrides.contains_key("max_body_size") {
@@ -389,7 +410,7 @@ impl Config {
             let max = values.get_mut("max_body_size").expect("a default key");
             *max = max.max(floor);
         }
-        Self::from_values(values, library)
+        Self::from_values(values, library, edit)
     }
 
     /// This config with the readability floor at `points`: body text is never
@@ -410,7 +431,7 @@ impl Config {
     fn values(source: &str) -> Result<std::collections::BTreeMap<String, f32>, String> {
         let mut values = std::collections::BTreeMap::new();
         let mut in_page = false;
-        let mut in_library = false;
+        let mut in_strings = false;
         for (index, raw) in source.lines().enumerate() {
             let line = raw.split('#').next().unwrap_or("").trim();
             if line.is_empty() {
@@ -418,14 +439,14 @@ impl Config {
             }
             if line.starts_with('[') {
                 in_page = line == "[page]";
-                in_library = line == "[library]";
-                if !in_page && !in_library {
+                in_strings = matches!(line, "[library]" | "[edit]");
+                if !in_page && !in_strings {
                     return Err(format!("line {}: unsupported table", index + 1));
                 }
                 continue;
             }
-            if in_library {
-                continue; // read by library_values
+            if in_strings {
+                continue; // read by string_values
             }
             if !in_page {
                 return Err(format!("line {}: expected [page]", index + 1));
@@ -439,7 +460,10 @@ impl Config {
                 .parse()
                 .map_err(|_| format!("line {}: expected number", index + 1))?;
             // An outline and its padding may be zero: no capsule is drawn.
-            let may_be_zero = matches!(key, "meta_stroke" | "meta_pad" | "full_size_header");
+            let may_be_zero = matches!(
+                key,
+                "meta_stroke" | "meta_pad" | "full_size_header" | "tab_inset"
+            );
             if !value.is_finite() || value < 0.0 || (value == 0.0 && !may_be_zero) {
                 return Err(format!("line {}: value must be positive", index + 1));
             }
@@ -450,11 +474,12 @@ impl Config {
         Ok(values)
     }
 
-    /// The `[library]` table's keys: quoted strings, or one-line arrays of
-    /// them (`["~/Songs", "/Volumes/Gig"]`). A `#` outside quotes starts a
-    /// comment.
-    fn library_values(
+    /// The keys of a table of strings (`[library]`, `[edit]`): quoted
+    /// strings, or one-line arrays of them (`["~/Songs", "/Volumes/Gig"]`).
+    /// A `#` outside quotes starts a comment.
+    fn string_values(
         source: &str,
+        table: &str,
     ) -> Result<std::collections::BTreeMap<String, LibraryValue>, String> {
         let mut values = std::collections::BTreeMap::new();
         let mut in_library = false;
@@ -462,7 +487,7 @@ impl Config {
             let error = |what: &str| format!("line {}: {what}", index + 1);
             let line = raw.trim();
             if line.starts_with('[') {
-                in_library = line.split('#').next().unwrap_or("").trim() == "[library]";
+                in_library = line.split('#').next().unwrap_or("").trim() == table;
                 continue;
             }
             if !in_library || line.is_empty() || line.starts_with('#') {
@@ -520,7 +545,15 @@ impl Config {
     fn from_values(
         mut values: std::collections::BTreeMap<String, f32>,
         mut library: std::collections::BTreeMap<String, LibraryValue>,
+        mut edit: std::collections::BTreeMap<String, LibraryValue>,
     ) -> Result<Self, String> {
+        let mut edit_string = |key: &str| match edit.remove(key) {
+            Some(LibraryValue::One(command)) => Ok(command),
+            Some(LibraryValue::Many(_)) => Err(format!("edit {key} must be one string")),
+            None => Err(format!("missing edit {key}")),
+        };
+        let edit_command = edit_string("command")?;
+        let edit_terminal_command = edit_string("terminal_command")?;
         macro_rules! take {
             ($name:literal) => {
                 values.remove($name).ok_or(concat!("missing ", $name))?
@@ -606,6 +639,7 @@ impl Config {
             tab_system_gap: take!("tab_system_gap"),
             tab_inset: take!("tab_inset"),
             tab_rule: take!("tab_rule"),
+            tab_line_rise: take!("tab_line_rise"),
             status_height: take!("status_height"),
             status_size: take!("status_size"),
             status_drop: take!("status_drop"),
@@ -633,6 +667,8 @@ impl Config {
                 }
                 None => return Err("missing app_folder".into()),
             },
+            edit_command,
+            edit_terminal_command,
         };
         if let Some(key) = values.keys().next() {
             return Err(format!("unknown page key: {key}"));
@@ -1962,20 +1998,38 @@ impl App {
                         }
                     }
                     if o.tab_shown(section) {
-                        // Each system is one group: a rule down its left and
-                        // its rows, small and soft, so the tab reads as a
-                        // part for the player and never outweighs the words.
+                        // Each system is one group, drawn as printed tab
+                        // is: a hairline per string, broken where a fret
+                        // number or technique sits on it, and bar lines
+                        // ruled across the strings. Small and soft, so the
+                        // tab reads as a part for the player and never
+                        // outweighs the words.
+                        let advance = section.tab_advance * body;
+                        let rule = c.tab_rule * body;
+                        let left = column_x + c.tab_inset * body;
                         for (index, system) in o.tab_systems(section, &m, wrap).iter().enumerate() {
                             if index > 0 {
                                 section_y += c.tab_system_gap * body;
                             }
-                            let top = section_y;
-                            for row in &system.rows {
-                                if !row.is_empty() {
+                            let mut strings: Vec<(f32, Vec<char>)> = Vec::new();
+                            for (row, &line) in system.rows.iter().zip(&system.lines) {
+                                let cells: Vec<char> = row.chars().collect();
+                                // What is ruled is not also set as type.
+                                let content: String = if line {
+                                    cells
+                                        .iter()
+                                        .map(|c| if matches!(c, '-' | '|') { ' ' } else { *c })
+                                        .collect::<String>()
+                                        .trim_end()
+                                        .to_owned()
+                                } else {
+                                    row.clone()
+                                };
+                                if !content.is_empty() {
                                     frame.text.push(Text {
                                         group: line_group,
-                                        content: row.clone(),
-                                        x: column_x + c.tab_inset * body,
+                                        content,
+                                        x: left,
                                         baseline: section_y + c.tab_baseline * body,
                                         size: c.tab_size * body,
                                         weight: 400,
@@ -1984,18 +2038,77 @@ impl App {
                                         ink: Ink::Soft,
                                     });
                                 }
+                                if line {
+                                    let y = section_y + (c.tab_baseline - c.tab_line_rise) * body;
+                                    // The string: each run of dashes, to the
+                                    // middle of a bar line that ends it.
+                                    let mut start = 0;
+                                    while start < cells.len() {
+                                        if !matches!(cells[start], '-' | '|') {
+                                            start += 1;
+                                            continue;
+                                        }
+                                        let mut end = start;
+                                        while end < cells.len() && matches!(cells[end], '-' | '|') {
+                                            end += 1;
+                                        }
+                                        let half = |c: char| if c == '|' { 0.5 } else { 0.0 };
+                                        let from = start as f32 + half(cells[start]);
+                                        let to = end as f32 - half(cells[end - 1]);
+                                        if to > from {
+                                            frame.shapes.push(Shape {
+                                                group: line_group,
+                                                x: left + from * advance,
+                                                y: y - rule / 2.0,
+                                                width: (to - from) * advance,
+                                                height: rule,
+                                                radius: 0.0,
+                                                stroke: None,
+                                                ink: Ink::Faint,
+                                            });
+                                        }
+                                        start = end;
+                                    }
+                                    strings.push((y, cells));
+                                } else {
+                                    // Text between staff lines ends a bar.
+                                    strings.push((f32::NAN, Vec::new()));
+                                }
                                 section_y += c.tab_row * body;
                             }
-                            frame.shapes.push(Shape {
-                                group: line_group,
-                                x: column_x,
-                                y: top,
-                                width: c.tab_rule * body,
-                                height: section_y - top,
-                                radius: 0.0,
-                                stroke: None,
-                                ink: Ink::Faint,
-                            });
+                            // Bar lines: one rule down each run of strings
+                            // that carry a bar in the same column.
+                            for column in 0..system.columns {
+                                let mut run: Option<(f32, f32)> = None;
+                                let mut flush = |run: &mut Option<(f32, f32)>| {
+                                    if let Some((top, bottom)) = run.take() {
+                                        // A bar on one string alone is a tick.
+                                        let reach = if bottom > top {
+                                            0.0
+                                        } else {
+                                            c.tab_row * body / 4.0
+                                        };
+                                        frame.shapes.push(Shape {
+                                            group: line_group,
+                                            x: left + (column as f32 + 0.5) * advance - rule / 2.0,
+                                            y: top - reach - rule / 2.0,
+                                            width: rule,
+                                            height: bottom - top + 2.0 * reach + rule,
+                                            radius: 0.0,
+                                            stroke: None,
+                                            ink: Ink::Faint,
+                                        });
+                                    }
+                                };
+                                for (y, cells) in &strings {
+                                    if cells.get(column) == Some(&'|') {
+                                        run = Some((run.map_or(*y, |(top, _)| top), *y));
+                                    } else {
+                                        flush(&mut run);
+                                    }
+                                }
+                                flush(&mut run);
+                            }
                             line_group += 1;
                         }
                         continue;
@@ -2281,7 +2394,7 @@ mod tests {
     }
 
     #[test]
-    fn tablature_draws_small_and_soft_beside_a_rule_and_stays_in_the_source() {
+    fn tablature_draws_as_a_small_soft_staff_and_stays_in_the_source() {
         let mut app = app(
             "{title: Test}\n{start_of_tab: Intro}\ne|--3---|\nB|--1---|\n{end_of_tab}\n{start_of_verse: A}\n[C]Alpha\n{end_of_verse}",
         );
@@ -2294,8 +2407,8 @@ mod tests {
         assert_eq!(frame.columns, 1);
         assert_eq!(count(&frame, "INTRO"), 1);
         let (e, b, alpha) = (
-            find(&frame, "e|--3---|"),
-            find(&frame, "B|--1---|"),
+            find(&frame, "e   3"),
+            find(&frame, "B   1"),
             find(&frame, "Alpha"),
         );
         assert_eq!(e.face, Face::Monospace);
@@ -2308,14 +2421,24 @@ mod tests {
         );
         assert_eq!(e.group, b.group, "a staff is one group");
         assert!(e.baseline < b.baseline && b.baseline < alpha.baseline);
-        let rule = frame
-            .shapes
-            .iter()
-            .find(|shape| shape.group == e.group)
-            .expect("a rule beside the staff");
-        assert_eq!(rule.ink, Ink::Faint);
-        assert!(rule.x < e.x);
-        assert!(rule.y < e.baseline - e.size * 0.7 && rule.y + rule.height > b.baseline);
+        // The dashes and bar lines are ruled, not set: a hairline through
+        // each row's numbers, and bar lines from the first string to the last.
+        let ruled: Vec<&Shape> = (frame.shapes.iter())
+            .filter(|shape| shape.group == e.group)
+            .collect();
+        assert!(ruled.iter().all(|shape| shape.ink == Ink::Faint));
+        let string = |row: &Text| {
+            ruled
+                .iter()
+                .any(|s| s.width > s.height && s.y < row.baseline && s.y > row.baseline - row.size)
+        };
+        assert!(string(e) && string(b), "a line per string");
+        let bars: Vec<&&Shape> = ruled.iter().filter(|s| s.height > s.width).collect();
+        assert_eq!(bars.len(), 2, "the bar after the names and the closing one");
+        for bar in bars {
+            assert!(bar.x >= e.x && bar.y > e.baseline - e.size);
+            assert!(bar.y + bar.height > b.baseline - b.size && bar.y + bar.height < b.baseline);
+        }
         assert!(!app.tabs_folded(900.0, 600.0));
     }
 
@@ -2342,7 +2465,7 @@ mod tests {
         let rows: Vec<&Text> = page
             .text
             .iter()
-            .filter(|item| item.content.starts_with("e|"))
+            .filter(|item| item.content.starts_with("e "))
             .collect();
         assert!(rows.len() > 1, "the staff wraps");
         for row in &rows {
@@ -2354,8 +2477,8 @@ mod tests {
         // system or none of it.
         for offset in [0.0, 40.0, 90.0, 140.0, 200.0] {
             let (view, _) = app.frame_scrolled(width, height, offset);
-            let staff_row = |i: &Text| i.content.chars().nth(1) == Some('|');
-            for item in view.text.iter().filter(|i| i.content.starts_with("e|")) {
+            let staff_row = |i: &Text| i.content.chars().nth(1) == Some(' ');
+            for item in view.text.iter().filter(|i| i.content.starts_with("e ")) {
                 let group = item.group;
                 let shown = view
                     .text
@@ -2369,10 +2492,10 @@ mod tests {
             let view = app.page_view(width, height, page);
             let (top, bottom) = view.band;
             let shown: Vec<Text> = page_items(&app, width, height, view.offset, top, bottom);
-            for item in shown.iter().filter(|i| i.content.starts_with("e|")) {
+            for item in shown.iter().filter(|i| i.content.starts_with("e ")) {
                 let rows = shown
                     .iter()
-                    .filter(|i| i.group == item.group && i.content.chars().nth(1) == Some('|'));
+                    .filter(|i| i.group == item.group && i.content.chars().nth(1) == Some(' '));
                 assert_eq!(rows.count(), 6);
             }
         }
@@ -2430,7 +2553,7 @@ mod tests {
             frame
                 .text
                 .iter()
-                .filter(|item| item.content.starts_with("e|"))
+                .filter(|item| item.content.starts_with("e "))
                 .count()
         };
         assert_eq!(staff(&auto), 0);
@@ -2504,9 +2627,9 @@ mod tests {
         let (first, max_offset) = app.frame_scrolled(450.0, 260.0, 0.0);
         assert!(max_offset > 0.0);
         assert_eq!(count(&first, "TAB"), 1);
-        assert_eq!(count(&first, "e|--3---|"), 1);
+        assert_eq!(count(&first, "e   3"), 1);
         let (last, _) = app.frame_scrolled(450.0, 260.0, max_offset);
-        assert_eq!(count(&last, "e|--3---|"), 0);
+        assert_eq!(count(&last, "e   3"), 0);
         assert_eq!(count(&last, "Line 17"), 1);
     }
 
@@ -2523,7 +2646,7 @@ mod tests {
         app.set_tabs(Tabs::Show);
         let (first, max_offset) = app.frame_scrolled(450.0, 300.0, 0.0);
         assert!(max_offset > 0.0);
-        assert_eq!(count(&first, "e|--3---|"), 1);
+        assert_eq!(count(&first, "e   3"), 1);
         assert_eq!(count(&first, "INTRO"), 1);
         assert_eq!(count(&first, "Am"), 1);
         assert!(!first.text.iter().any(|item| item.content.trim().is_empty()));
@@ -2535,7 +2658,7 @@ mod tests {
             "{title: Test}\n{start_of_tab: Intro}\ne|--3---|\n{end_of_tab}\n{start_of_verse: A}\n[C]Alpha\n{end_of_verse}",
         );
         let frame = app.frame(500.0, 900.0);
-        assert_eq!(count(&frame, "e|--3---|"), 0);
+        assert_eq!(count(&frame, "e   3"), 0);
         let label = find(&frame, "INTRO");
         let cue = frame
             .text
@@ -2550,7 +2673,7 @@ mod tests {
         // Shown, the label is still the switch; a verse label never is.
         app.set_tabs(Tabs::Show);
         let frame = app.frame(500.0, 900.0);
-        assert_eq!(count(&frame, "e|--3---|"), 1);
+        assert_eq!(count(&frame, "e   3"), 1);
         assert_eq!(frame.toggles.len(), 1);
         let label = find(&frame, "INTRO");
         assert!(frame.toggles[0].contains(label.x + 1.0, label.baseline - 1.0));
@@ -2592,7 +2715,7 @@ mod tests {
         );
         app.set_tabs(Tabs::Show);
         let frame = app.frame(900.0, 600.0);
-        assert_eq!(count(&frame, "e|--3--|"), 1);
+        assert_eq!(count(&frame, "e   3"), 1);
         assert_eq!(count(&frame, "Slide up on repeat"), 1);
     }
 
@@ -3069,6 +3192,16 @@ mod tests {
     fn default_config_is_complete() {
         assert!(Config::parse(include_str!("../../../config/default.toml")).is_ok());
         assert!(Config::parse("[page]\nmargin_x = 2\nunknown = 3").is_err());
+    }
+
+    #[test]
+    fn the_edit_command_comes_from_the_edit_table() {
+        let default = Config::default();
+        assert!(default.edit_command.is_empty() && default.edit_terminal_command.is_empty());
+        let config = Config::with_overrides("[edit]\ncommand = \"code -w {file}\"\n").unwrap();
+        assert_eq!(config.edit_command, "code -w {file}");
+        assert_eq!(config.margin_x, default.margin_x);
+        assert!(Config::with_overrides("[edit]\neditor = \"vi\"\n").is_err());
     }
 
     #[test]

@@ -125,7 +125,7 @@ fn long_tablature_stays_inside_shown_or_folded() {
             if tabs == Tabs::Show {
                 let page = app.page(width, height);
                 assert!(
-                    page.text.iter().any(|item| item.content.starts_with("e|")),
+                    page.text.iter().any(|item| item.content.starts_with("e ")),
                     "{what} {width}×{height} shows the staves"
                 );
             }
