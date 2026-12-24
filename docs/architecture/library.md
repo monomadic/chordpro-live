@@ -98,21 +98,28 @@ its tests: a case-insensitive subsequence over title and artist, scored for
 word starts and runs, with an artist hit two points under a title hit. A
 lyric hit, when asked for, ranks under both.
 
-`frame` composes the Figma mock's Search screen in points from the
-`search_*` config keys:
+`frame` composes the Figma "Library search · Manuscript" frame in points
+from the `search_*` config keys, in the song page's two families: the
+serif sets the words (the query, titles, artists in italic), the sans the
+labels, metadata and keys:
 - a query line: a soft magnifying glass (drawn as a ring and a handle of
-  discs) or `#` while a tag is typed, the query and its caret, the hint
-  under the query, then a rule;
+  discs) or `#` while a tag is typed, the query and its caret (or
+  *Search the library* in the faint ink while it is empty), the hint under
+  the query, then the song header's rule in the strong ink;
 - the hint in the muted ink, so it recedes behind the query;
-- `FILTERS` on its own line and the pills under it, drawn exactly as the
-  song page's metadata pills (the page metrics at the mock's body size,
-  where `Page/Meta` equals `search_label_size`): `TAG rock ×`,
+- `FILTERS` on its own line and the pills under it, hairline capsules in
+  the page's metadata type (`pill_*` keys at the body size where
+  `meta_size` equals `search_label_size`): `TAG rock ×`,
   `RATING ★ 3+ ×`, `+ TAG` and `SORT TITLE`;
-- a results box with a bold header row (the rating column is `RATING`;
+- the results as an index on the page: no box, rows hanging from the left
+  margin under tracked column headings and a hairline
+  (`search_box_stroke` above zero restores the outlined box); the rating
+  column is `RATING`;
   with no query the sorted column's header carries ↑ for title or artist,
-  ↓ for rating) and
+  ↓ for rating; and
   one row per match, with matched letters in bold on a highlighter-yellow
-  mark and the focused row in the wash ink;
+  mark and the focused row in the wash ink, which reaches a little into
+  the margins;
 - a footer, on the page status strip's baseline, with counts, folders or
   the last action's notice, and the keys as keycaps: a washed, outlined
   chip per key in strong ink with its action beside it in soft ink.

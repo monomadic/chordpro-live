@@ -470,7 +470,12 @@ impl Config {
             // An outline and its padding may be zero: no capsule is drawn.
             let may_be_zero = matches!(
                 key,
-                "meta_stroke" | "meta_pad" | "full_size_header" | "centred_columns" | "tab_inset"
+                "meta_stroke"
+                    | "meta_pad"
+                    | "full_size_header"
+                    | "centred_columns"
+                    | "tab_inset"
+                    | "search_box_stroke"
             );
             if !value.is_finite() || value < 0.0 || (value == 0.0 && !may_be_zero) {
                 return Err(format!("line {}: value must be positive", index + 1));

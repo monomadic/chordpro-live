@@ -178,7 +178,7 @@ pub struct Search {
     /// Text widths already measured, by text, size and weight. Sizing the
     /// columns measures every result's cells, and a frame per key or wheel
     /// step re-measuring them all was most of its cost.
-    widths: std::cell::RefCell<std::collections::HashMap<(String, u32, u16), f32>>,
+    widths: std::cell::RefCell<std::collections::HashMap<(String, u32, u16, Face), f32>>,
 }
 
 impl Search {
@@ -665,15 +665,24 @@ impl Search {
             tracking: 0.0,
             ink,
         };
-        let w = |content: &str, size: f32, weight: u16| {
+        let width_in = |content: &str, size: f32, weight: u16, face: Face| {
             let mut widths = self.widths.borrow_mut();
             // A font size change leaves stale entries; bound the cache.
             if widths.len() > 20_000 {
                 widths.clear();
             }
             *widths
-                .entry((content.to_owned(), size.to_bits(), weight))
-                .or_insert_with(|| measure.width(content, size, weight, Face::System))
+                .entry((content.to_owned(), size.to_bits(), weight, face))
+                .or_insert_with(|| measure.width(content, size, weight, face))
+        };
+        // As the song page: the serif sets the words (the query, titles,
+        // artists in italic), the sans everything else.
+        let w =
+            |content: &str, size: f32, weight: u16| width_in(content, size, weight, Face::System);
+        let serif =
+            |content: &str, size: f32, weight: u16| width_in(content, size, weight, Face::Serif);
+        let italic = |content: &str, size: f32, weight: u16| {
+            width_in(content, size, weight, Face::SerifItalic)
         };
 
         // The query line: a magnifying glass (or `#` while a tag is typed),
@@ -698,8 +707,8 @@ impl Search {
         };
         if let Some(range) = self.selection().filter(|_| self.tag_entry.is_none()) {
             // The selection sits on the highlighter, like a search match.
-            let from = query_x + w(&typed[..range.start], q, 400);
-            let to = query_x + w(&typed[..range.end], q, 400);
+            let from = query_x + serif(&typed[..range.start], q, 400);
+            let to = query_x + serif(&typed[..range.end], q, 400);
             frame.shapes.push(Shape {
                 group: 0,
                 x: from,
@@ -711,15 +720,30 @@ impl Search {
                 ink: Ink::Highlight,
             });
         }
-        frame
-            .text
-            .push(text(typed, query_x, baseline, q, 400, Ink::Strong));
+        frame.text.push(Text {
+            face: Face::Serif,
+            ..text(typed, query_x, baseline, q, 400, Ink::Strong)
+        });
+        if typed.is_empty() && self.tag_entry.is_none() {
+            // An empty query says what the field is for, as a byline does.
+            frame.text.push(Text {
+                face: Face::SerifItalic,
+                ..text(
+                    "Search the library",
+                    query_x + q * 0.3,
+                    baseline,
+                    q,
+                    400,
+                    Ink::Faint,
+                )
+            });
+        }
         let caret_at = match &self.tag_entry {
             Some(tag) => tag.len(),
             None => self.caret(),
         };
         let caret_x = query_x
-            + w(&typed[..caret_at], q, 400)
+            + serif(&typed[..caret_at], q, 400)
             + if caret_at == typed.len() {
                 q * 0.15
             } else {
@@ -753,10 +777,12 @@ impl Search {
             400,
             Ink::Muted,
         ));
+        // The rule under the heading, as under a song's title and byline.
         let rule_y = hint_baseline + hint_size * 1.1;
-        frame
-            .shapes
-            .push(rule(left, rule_y, right - left, Ink::Faint));
+        frame.shapes.push(Shape {
+            height: c.header_rule * c.header_size,
+            ..rule(left, rule_y, right - left, Ink::Strong)
+        });
 
         // Filters: the label on its own line, then a pill per tag filter
         // and the rating floor, then hints for adding a tag and the sort.
@@ -765,14 +791,10 @@ impl Search {
         // a heavy soft label and a medium strong value, both tracked.
         let label = c.search_label_size;
         let label_baseline = rule_y + label * 2.2;
-        frame.text.push(text(
-            "FILTERS",
-            left,
-            label_baseline,
-            label,
-            600,
-            Ink::Faint,
-        ));
+        frame.text.push(Text {
+            tracking: c.label_tracking,
+            ..text("FILTERS", left, label_baseline, label, 600, Ink::Soft)
+        });
         let body = label / c.meta_size;
         let pill_h = c.pill_height * body;
         let pad = c.pill_pad * body;
@@ -834,20 +856,38 @@ impl Search {
         // The results box, its header row and as many rows as fit.
         let box_top = pill_top + pill_h + label * 1.8;
         let box_bottom = height - c.margin_bottom - c.status_height * c.scroll_size();
+        // With a `search_box_stroke` the list sits in an outlined box;
+        // without one it is an index on the page, its rows hanging from the
+        // margin and ruled off under the column headings.
         let stroke = c.search_box_stroke;
-        frame.shapes.push(Shape {
-            group: 0,
-            x: left,
-            y: box_top,
-            width: right - left,
-            height: (box_bottom - box_top).max(0.0),
-            radius: c.search_box_radius,
-            stroke: Some(stroke),
-            ink: Ink::Soft,
-        });
+        let boxed = stroke > 0.0;
+        if boxed {
+            frame.shapes.push(Shape {
+                group: 0,
+                x: left,
+                y: box_top,
+                width: right - left,
+                height: (box_bottom - box_top).max(0.0),
+                radius: c.search_box_radius,
+                stroke: Some(stroke),
+                ink: Ink::Soft,
+            });
+        }
         let size = c.search_text_size;
-        let inner_left = left + stroke + c.search_column_gap;
-        let inner_right = right - stroke - c.search_column_gap;
+        let inset = if boxed {
+            stroke + c.search_column_gap
+        } else {
+            0.0
+        };
+        let inner_left = left + inset;
+        let inner_right = right - inset;
+        // The selected row's wash reaches a little into the margins when
+        // nothing boxes it, so its text does not touch the wash's edge.
+        let bleed = if boxed {
+            -stroke
+        } else {
+            c.search_column_gap * 0.75
+        };
         // With no query the rows follow the sort, and its column's header
         // says which way: ↑ for A to Z, ↓ for best first.
         let sorted = self.query.trim().is_empty() && self.tag_entry.is_none();
@@ -868,22 +908,38 @@ impl Search {
             library,
             store,
             &self.matches,
-            |s, weight| w(s, size, weight),
-            |s| w(&header_text(s), label, 700),
+            // Wide enough for whichever face a column is set in.
+            |s, weight| {
+                w(s, size, weight)
+                    .max(serif(s, size, weight))
+                    .max(italic(s, size, weight))
+            },
+            |s| {
+                let heading = header_text(s);
+                w(&heading, label, 600) + heading.chars().count() as f32 * c.label_tracking * label
+            },
         );
         let header_top = box_top + stroke;
         let header_baseline = header_top + c.search_header_row * 0.5 + label * 0.35;
         for (name, x, _) in columns.visible(inner_left) {
-            frame.text.push(text(
-                &header_text(name),
-                x,
-                header_baseline,
-                label,
-                700,
-                Ink::Soft,
-            ));
+            frame.text.push(Text {
+                tracking: c.label_tracking,
+                ..text(
+                    &header_text(name),
+                    x,
+                    header_baseline,
+                    label,
+                    600,
+                    Ink::Soft,
+                )
+            });
         }
         let rows_top = header_top + c.search_header_row;
+        if !boxed {
+            frame
+                .shapes
+                .push(rule(left, rows_top, right - left, Ink::Faint));
+        }
         let row_h = c.search_row;
         let rows_bottom = (box_bottom - stroke).max(rows_top);
         let fits = (rows_bottom - rows_top) / row_h;
@@ -917,11 +973,11 @@ impl Search {
             if row == self.cursor {
                 frame.shapes.push(Shape {
                     group: 0,
-                    x: left + stroke,
+                    x: left - bleed,
                     y: top,
-                    width: right - left - 2.0 * stroke,
+                    width: right - left + 2.0 * bleed,
                     height: row_h,
-                    radius: 0.0,
+                    radius: if boxed { 0.0 } else { 4.0 },
                     stroke: None,
                     ink: Ink::Wash,
                 });
@@ -940,7 +996,8 @@ impl Search {
                         baseline,
                         size,
                         Ink::Strong,
-                        &w,
+                        Face::Serif,
+                        &serif,
                     ),
                     "ARTIST" => highlighted(
                         &mut frame,
@@ -951,7 +1008,8 @@ impl Search {
                         baseline,
                         size,
                         Ink::Soft,
-                        &w,
+                        Face::SerifItalic,
+                        &italic,
                     ),
                     _ => {
                         let (content, ink) = cell(name, entry, store);
@@ -1236,6 +1294,7 @@ fn highlighted(
     baseline: f32,
     size: f32,
     ink: Ink,
+    face: Face,
     w: &impl Fn(&str, f32, u16) -> f32,
 ) {
     let shown = fit(content, width, size, 400, w);
@@ -1274,7 +1333,7 @@ fn highlighted(
             baseline,
             size,
             weight,
-            face: Face::System,
+            face,
             tracking: 0.0,
             ink: if bold { Ink::Strong } else { ink },
         });

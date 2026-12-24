@@ -522,7 +522,7 @@ same page holds the keys screen (`?`), the transposed state, and the status
 strip's backing-track states, which are designs only. Two things the mock
 exposed before any code: the song does not fit two columns at 17 pt on that
 device and needs three, and whitespace at segment edges must be measured, not
-trimmed.
+trimmed. The library search screen follows it ("Library search · Manuscript"): serif query, titles and italic artists, sans labels, and the results as an unboxed index ruled off under its headings.
 
 ## macOS, Xcode-minimal
 
