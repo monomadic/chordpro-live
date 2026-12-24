@@ -316,8 +316,12 @@ pub struct Config {
     /// How far above a tab row's baseline its string is ruled, so the line
     /// runs through the middle of the fret numbers.
     pub tab_line_rise: f32,
-    /// The weight of the bar that opens each system.
+    /// The weight of the bars that open and close each system.
     pub tab_open_bar: f32,
+    /// The weight of a bar line inside a system.
+    pub tab_bar: f32,
+    /// The clear space a string leaves on each side of a fret number.
+    pub tab_gap: f32,
     /// How far a row of text directly over a staff is raised.
     pub tab_text_rise: f32,
     pub status_height: f32,
@@ -655,6 +659,8 @@ impl Config {
             tab_rule: take!("tab_rule"),
             tab_line_rise: take!("tab_line_rise"),
             tab_open_bar: take!("tab_open_bar"),
+            tab_bar: take!("tab_bar"),
+            tab_gap: take!("tab_gap"),
             tab_text_rise: take!("tab_text_rise"),
             status_height: take!("status_height"),
             status_size: take!("status_size"),
@@ -2024,9 +2030,9 @@ impl App {
                         // Each system is one group, drawn as printed tab
                         // is: a hairline per string, broken where a fret
                         // number or technique sits on it, and bar lines
-                        // ruled across the strings. Small and soft, so the
-                        // tab reads as a part for the player and never
-                        // outweighs the words.
+                        // ruled across the strings, heavy where they open
+                        // and close a system. Small, so the tab reads as a
+                        // part for the player and never outweighs the words.
                         let advance = section.tab_advance * body;
                         let rule = c.tab_rule * body;
                         let left = column_x + c.tab_inset * body;
@@ -2040,6 +2046,16 @@ impl App {
                                 .filter(|(_, line)| **line)
                                 .filter_map(|(row, _)| bar_at(row))
                                 .min();
+                            // The bar that ends every string closes it.
+                            let closing = (system.rows.iter().zip(&system.lines))
+                                .filter(|(_, line)| **line)
+                                .map(|(row, _)| {
+                                    let row = row.trim_end();
+                                    row.ends_with('|').then(|| row.chars().count() - 1)
+                                })
+                                .reduce(|a, b| if a == b { a } else { None })
+                                .flatten()
+                                .filter(|&column| Some(column) != opening);
                             // Standard tuning needs no string names, and the
                             // staff then starts at the column's edge.
                             let names: String = (system.rows.iter().zip(&system.lines))
@@ -2138,18 +2154,30 @@ impl App {
                                             end += 1;
                                         }
                                         let half = |c: char| if c == '|' { 0.5 } else { 0.0 };
-                                        let from = start as f32 + half(cells[start]);
-                                        let to = end as f32 - half(cells[end - 1]);
+                                        // The string stands clear of a
+                                        // number it runs into or out of.
+                                        let glyph = |at: Option<&char>| {
+                                            at.is_some_and(|c| !c.is_whitespace())
+                                        };
+                                        let gap = c.tab_gap * body;
+                                        let before =
+                                            start.checked_sub(1).and_then(|i| cells.get(i));
+                                        let from = left
+                                            + (start as f32 + half(cells[start])) * advance
+                                            + if glyph(before) { gap } else { 0.0 };
+                                        let to = left
+                                            + (end as f32 - half(cells[end - 1])) * advance
+                                            - if glyph(cells.get(end)) { gap } else { 0.0 };
                                         if to > from {
                                             frame.shapes.push(Shape {
                                                 group: line_group,
-                                                x: left + from * advance,
+                                                x: from,
                                                 y: y - rule / 2.0,
-                                                width: (to - from) * advance,
+                                                width: to - from,
                                                 height: rule,
                                                 radius: 0.0,
                                                 stroke: None,
-                                                ink: Ink::Soft,
+                                                ink: Ink::Strong,
                                             });
                                         }
                                         start = end;
@@ -2163,12 +2191,18 @@ impl App {
                             }
                             // Bar lines: one rule down each run of strings
                             // that carry a bar in the same column.
-                            // The first bar opens the system and is heavy.
+                            // The bars that open and close the system are
+                            // heavy, and grow outwards from the strings'
+                            // ends; the others sit centred on their column.
                             for column in 0..system.columns {
-                                let weight = if opening == Some(column) {
-                                    c.tab_open_bar * body
+                                let centre = left + (column as f32 + 0.5) * advance;
+                                let heavy = c.tab_open_bar * body;
+                                let (bar_x, weight) = if opening == Some(column) {
+                                    (centre + rule / 2.0 - heavy, heavy)
+                                } else if closing == Some(column) {
+                                    (centre - rule / 2.0, heavy)
                                 } else {
-                                    rule
+                                    (centre - c.tab_bar * body / 2.0, c.tab_bar * body)
                                 };
                                 let mut run: Option<(f32, f32)> = None;
                                 let mut flush = |run: &mut Option<(f32, f32)>| {
@@ -2181,8 +2215,7 @@ impl App {
                                         };
                                         frame.shapes.push(Shape {
                                             group: line_group,
-                                            x: left + (column as f32 + 0.5) * advance + rule / 2.0
-                                                - weight,
+                                            x: bar_x,
                                             y: top - reach - rule / 2.0,
                                             width: weight,
                                             height: bottom - top + 2.0 * reach + rule,
@@ -2345,7 +2378,12 @@ mod tests {
     fn opening_bars(frame: &Frame) -> Vec<&Shape> {
         let bars = || (frame.shapes.iter()).filter(|s| s.group != 0 && s.height > s.width * 4.0);
         let thin = bars().map(|s| s.width).fold(f32::INFINITY, f32::min);
-        bars().filter(|s| s.width > thin * 2.5).collect()
+        // Heavy bars open and close a system; the opening one is leftmost.
+        let heavy: Vec<&Shape> = bars().filter(|s| s.width > thin * 2.0).collect();
+        (heavy.iter())
+            .filter(|s| (heavy.iter()).all(|o| o.group != s.group || o.x >= s.x))
+            .copied()
+            .collect()
     }
 
     fn count(frame: &Frame, content: &str) -> usize {
