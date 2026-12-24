@@ -190,7 +190,7 @@ impl PageCompositor {
         };
         let accent = self.accent;
         let mut pixels = vec![paper; width_usize * height_usize * 4];
-        for pixel in pixels.chunks_exact_mut(4) {
+        for pixel in pixels.as_chunks_mut::<4>().0.iter_mut() {
             pixel[3] = 255;
         }
         for shape in &frame.shapes {
@@ -284,7 +284,7 @@ impl View {
             0,
             0,
         ];
-        for (chunk, word) in out.chunks_exact_mut(4).zip(words) {
+        for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
             chunk.copy_from_slice(&word.to_ne_bytes());
         }
         out
@@ -667,7 +667,13 @@ mod cache_tests {
         let slab = compositor.compose_slab(&frame, 1.0, 120, 70, 50);
         assert_eq!(slab.height, 70);
         assert_eq!(&slab.pixels[..], &whole.pixels[50 * 120 * 4..120 * 120 * 4]);
-        assert!(slab.pixels.chunks_exact(4).any(|pixel| pixel[0] < 255));
+        assert!(
+            slab.pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[0] < 255)
+        );
     }
 
     #[test]
@@ -766,10 +772,30 @@ mod cache_tests {
         frame.polarity = Polarity::Dark;
         let dark = compositor.compose(&frame, 2.0, 240, 120);
         assert_eq!(light.pixels.len(), 240 * 120 * 4);
-        assert!(light.pixels.chunks_exact(4).all(|pixel| pixel[3] == 255));
+        assert!(
+            light
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| pixel[3] == 255)
+        );
         assert_eq!(&light.pixels[..4], &[255, 255, 255, 255]);
         assert_eq!(&dark.pixels[..4], &[0, 0, 0, 255]);
-        assert!(light.pixels.chunks_exact(4).any(|pixel| pixel[0] < 255));
-        assert!(dark.pixels.chunks_exact(4).any(|pixel| pixel[0] > 0));
+        assert!(
+            light
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[0] < 255)
+        );
+        assert!(
+            dark.pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[0] > 0)
+        );
     }
 }

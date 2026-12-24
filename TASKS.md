@@ -34,15 +34,12 @@ automated checks. When every task in an epic is checked, the epic moves to
 - [ ] Chords screen, remaining (Figma "Chords" frame): keep `{tuning}` in
   the parse and show it in the screen's byline (the code reads a `tuning`
   metadata value, which nothing sets yet); the mock's `u ukulele` needs a
-  ukulele chord set, so it is neither drawn nor hinted; bring the mock's
-  status hints in step with the app's (`[ ] transpose     c or Esc back`);
+  ukulele chord set, so it is neither drawn nor hinted (the mock no longer shows either);
   press `c`, `[` `]` and Escape by hand in a window (so far it is reached
   through `--chords`).
 - [ ] Check the Manuscript type in a real window at 1x and 2x and on a long
   setlist; so far it is checked through headless renders and one window
   capture.
-- [ ] `cargo clippy` fails on `crates/cpl-app/src/sha256.rs` under the
-  current toolchain (`chunks_exact` with a constant size).
 
 - [ ] Verify native window drops by hand: a `.chordpro` file and a folder,
   both from a song and from library search; confirm next/previous navigation.

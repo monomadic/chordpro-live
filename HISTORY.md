@@ -19,6 +19,14 @@ session. A passing headless test does not stand in for a visual window check.
   differing only in its status strip. Unverified: the `c`, `[` `]` and
   Escape keypresses in a window. Not built: the tuning line and ukulele.
 
+- **Clippy is clean again.** The toolchain's `chunks_exact_to_as_chunks`
+  lint failed `sha256.rs` and, once that compiled, `cpl-render` and
+  `tests/visual.rs`; all eleven uses now take `as_chunks`. Checked with
+  `cargo clippy --workspace --all-targets -- -D warnings` and the full
+  test run. The Figma Chords frame was brought in step with the app the
+  same day: byline without tuning, chord names in the accent at the
+  diagram's size, the note and the status hints as the app words them.
+
 ## 2026-11-16
 
 - **Sections a file names itself.** Any `{start_of_name}` the spec does

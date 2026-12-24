@@ -301,8 +301,10 @@ fn renders_match_their_goldens() {
         let mut differing = 0usize;
         for (a, e) in actual
             .rgba
-            .chunks_exact(4)
-            .zip(expected.rgba.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(expected.rgba.as_chunks::<4>().0.iter())
         {
             let moved = a
                 .iter()
