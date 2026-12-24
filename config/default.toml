@@ -106,24 +106,21 @@ diagram_top_gap = 0.65
 diagram_line = 0.025
 diagram_nut = 0.09
 diagram_dot = 0.18
-# Tablature is drawn as a printed staff: strings `tab_row` apart and
-# `tab_rule` thick in the full ink, ruled `tab_line_rise` above each row's
-# baseline so they pass through the middle of the fret numbers, which are set
-# in the sans face at `tab_size` and stand `tab_gap` clear of the string on
-# each side. Bar lines are `tab_bar` thick; the ones that open and close a
-# system are `tab_open_bar` thick. `tab_inset` indents the staff from the
-# column's left edge. String names are drawn only when the tuning is not
-# standard.
-tab_size = 0.62
-tab_row = 0.74
-tab_baseline = 0.59
-tab_system_gap = 1.0
+# Tablature is drawn as a compact staff, as printed tab is: strings
+# `tab_row` apart and `tab_rule` thick in the soft ink, ruled
+# `tab_line_rise` above each row's baseline so they pass through the middle
+# of the fret numbers, which are set in the sans face at `tab_size` in the
+# full ink. Bar lines are in the full ink and the one that opens a system
+# is `tab_open_bar` thick. `tab_inset` indents the staff from the column's
+# left edge. String names are drawn only when the tuning is not standard.
+tab_size = 0.6
+tab_row = 0.56
+tab_baseline = 0.49
+tab_system_gap = 0.9
 tab_inset = 0
 tab_rule = 0.04
-tab_line_rise = 0.22
-tab_open_bar = 0.18
-tab_bar = 0.075
-tab_gap = 0.1
+tab_line_rise = 0.21
+tab_open_bar = 0.16
 # A row of text directly over a staff (chord names) is raised this far to
 # clear the numbers on the first string.
 tab_text_rise = 0.12

@@ -68,16 +68,14 @@ viewport.
 ## Tablature
 
 A shown tab section draws each system of its staves (see
-[layout](layout.md)) as one group, a printed staff. Columns are the
+[layout](layout.md)) as one group, a compact staff. Columns are the
 monospaced advance at `tab_size` that layout measured, but nothing is set
 in that face: each fret number, technique or word is its own run in the
 sans face at its column, numbers in the strong ink and text in the soft.
-A staff line's dashes and bars are ruled: each run of dashes is a
-hairline `tab_rule` thick in the strong ink, `tab_line_rise` above the
-row's baseline and stopping `tab_gap` short of a fret number on either
-side, and each column of bars is one strong rule down the strings that
-carry it: `tab_bar` thick, or `tab_open_bar` for the bars that open and
-close the system, which grow outwards from the strings' ends. String names are
+A staff line's dashes and bars are ruled: each run of dashes is a soft
+hairline `tab_rule` thick, `tab_line_rise` above the row's baseline, and
+each column of bars is one strong rule down the strings that carry it,
+`tab_open_bar` thick for the bar that opens the system. String names are
 drawn only when they are not standard tuning (`e B G D A E`); otherwise
 the staff starts at the column's edge. A row of text directly over a staff
 is raised `tab_text_rise`, and a system that is only a note is set whole. Rows are `tab_row` apart, with the
