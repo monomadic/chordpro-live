@@ -121,6 +121,11 @@ pub struct HeaderLayout {
     pub title_rows: Vec<(String, f32)>,
     /// The widest header row, in em.
     pub width: f32,
+    /// The widest title or byline row alone, in em.
+    pub block_width: f32,
+    /// The pills sit beside the title block, right-aligned to the content
+    /// box, rather than in rows of their own.
+    pub pills_beside: bool,
     /// Each shown pill's left edge and vertical centre, index-aligned with
     /// `Header::pills`; empty when the pills are hidden.
     pub pills: Vec<(f32, f32)>,
@@ -351,6 +356,8 @@ impl Options {
             artist = Some((0.0, y));
             width = width.max(header.artist_width);
         }
+        let block_width = width;
+        let mut pills_beside = false;
         let mut pills = Vec::new();
         if !self.hide_pills && !header.pills.is_empty() {
             let widths: Vec<f32> = header.pills.iter().map(|p| m.pill_width(p)).collect();
@@ -360,6 +367,7 @@ impl Options {
             // their own below it.
             let has_block = y > 0.0;
             if has_block && width + 2.0 * m.pill_gap + total <= max_width {
+                pills_beside = max_width.is_finite();
                 let mut x = if max_width.is_finite() {
                     max_width - total
                 } else {
@@ -415,6 +423,8 @@ impl Options {
             title_baseline,
             title_rows,
             width,
+            block_width,
+            pills_beside,
             pills,
             diagrams,
             rule,

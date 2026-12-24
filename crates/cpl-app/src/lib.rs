@@ -277,6 +277,11 @@ pub struct Config {
     pub meta_pad: f32,
     pub meta_gap: f32,
     pub meta_stroke: f32,
+    /// Above zero, the header always spans the page from margin to margin.
+    /// At zero it spans what the body's columns span on a page that fits,
+    /// or its own narrowest width when that is wider, so title, rule and
+    /// metadata line up with the lyrics under them.
+    pub full_size_header: f32,
     /// Chord diagrams, in body sizes: name and mark text, string and fret
     /// spacing, fret rows shown, the name, mark and finger rows, the gaps
     /// between diagrams, rows and above them, and the grid line, nut and
@@ -434,7 +439,7 @@ impl Config {
                 .parse()
                 .map_err(|_| format!("line {}: expected number", index + 1))?;
             // An outline and its padding may be zero: no capsule is drawn.
-            let may_be_zero = matches!(key, "meta_stroke" | "meta_pad");
+            let may_be_zero = matches!(key, "meta_stroke" | "meta_pad" | "full_size_header");
             if !value.is_finite() || value < 0.0 || (value == 0.0 && !may_be_zero) {
                 return Err(format!("line {}: value must be positive", index + 1));
             }
@@ -580,6 +585,7 @@ impl Config {
             meta_pad: take!("meta_pad"),
             meta_gap: take!("meta_gap"),
             meta_stroke: take!("meta_stroke"),
+            full_size_header: take!("full_size_header"),
             diagram_name_size: take!("diagram_name_size"),
             diagram_mark_size: take!("diagram_mark_size"),
             diagram_string_gap: take!("diagram_string_gap"),
@@ -1698,11 +1704,59 @@ impl App {
             clip: None,
         };
         let header_size = c.header_size;
+        // The header's span: the content box, or the body's columns.
+        let content = width - 2.0 * c.margin_x;
+        let (span_x, span_width) = if c.full_size_header > 0.0 || !solution.fits {
+            (c.margin_x, content)
+        } else {
+            let layout = &solution.header;
+            let columns = &solution.fit.columns;
+            let occupied = columns
+                .iter()
+                .map(|range| {
+                    solution.blocks[range.clone()]
+                        .iter()
+                        .map(|b| b.width)
+                        .fold(0.0, f32::max)
+                })
+                .sum::<f32>()
+                + c.column_gutter * columns.len().saturating_sub(1) as f32;
+            // No narrower than the header as it is already laid out, so
+            // nothing in it wraps differently or collides.
+            let pills_right = header
+                .pills
+                .iter()
+                .zip(&layout.pills)
+                .map(|(pill, (x, _))| x + m.pill_width(pill))
+                .fold(0.0, f32::max);
+            let pills_need = match layout.pills.first() {
+                Some((first, _)) if layout.pills_beside => {
+                    layout.block_width + 2.0 * m.pill_gap + pills_right - first
+                }
+                _ => pills_right,
+            };
+            let diagrams_need = header
+                .diagrams
+                .iter()
+                .zip(&layout.diagrams)
+                .map(|(diagram, (x, _))| x + m.diagram_width(diagram))
+                .fold(0.0, f32::max);
+            let need = layout.block_width.max(pills_need).max(diagrams_need) * header_size;
+            let wrap = self.viewport(width, height, body).width * body;
+            let span = (occupied * body).max(need).min(content);
+            // Centred where the body's columns are centred.
+            let x =
+                (c.margin_x + (wrap - span) / 2.0).clamp(c.margin_x, c.margin_x + content - span);
+            (x, span)
+        };
+        // Pills beside the title are laid out against the content box's
+        // right edge; they follow the span's.
+        let beside_shift = span_x + span_width - c.margin_x - content;
         for (row, baseline) in &solution.header.title_rows {
             frame.text.push(Text {
                 group: 0,
                 content: row.clone(),
-                x: c.margin_x,
+                x: span_x,
                 baseline: c.margin_top + baseline * header_size,
                 size: c.title_size * header_size,
                 weight: c.metrics().style(Role::Title).weight,
@@ -1715,7 +1769,7 @@ impl App {
             frame.text.push(Text {
                 group: 0,
                 content: artist.clone(),
-                x: c.margin_x + x * header_size,
+                x: span_x + x * header_size,
                 baseline: c.margin_top + baseline * header_size,
                 size: c.subtitle_size * header_size,
                 weight: c.metrics().style(Role::Subtitle).weight,
@@ -1725,7 +1779,11 @@ impl App {
             });
         }
         for (pill, &(x, centre)) in header.pills.iter().zip(&solution.header.pills) {
-            let left = c.margin_x + x * header_size;
+            let left = if solution.header.pills_beside {
+                c.margin_x + x * header_size + beside_shift
+            } else {
+                span_x + x * header_size
+            };
             let centre = c.margin_top + centre * header_size;
             // `Score/Meta*` is a plain key and value on the byline's
             // baseline; a `meta_stroke` above zero draws each as a capsule.
@@ -1771,9 +1829,9 @@ impl App {
         if let Some(rule) = solution.header.rule {
             frame.shapes.push(Shape {
                 group: 0,
-                x: c.margin_x,
+                x: span_x,
                 y: c.margin_top + rule * header_size - c.header_rule * header_size,
-                width: width - 2.0 * c.margin_x,
+                width: span_width,
                 height: c.header_rule * header_size,
                 radius: 0.0,
                 stroke: None,
@@ -1785,10 +1843,7 @@ impl App {
                 &mut frame,
                 &m,
                 diagram,
-                (
-                    c.margin_x + x * header_size,
-                    c.margin_top + top * header_size,
-                ),
+                (span_x + x * header_size, c.margin_top + top * header_size),
                 header_size,
                 header.mark_width,
             );
@@ -2661,6 +2716,50 @@ mod tests {
         let keyless = cpl_song::parse("{title: T}\n[C]Hi").song.transposed(-3);
         let keyless = App::new(keyless, Config::default(), Polarity::Light, &Fixed);
         assert!(status(&keyless, 1000.0).starts_with("FIT   ·   transpose −3   ·   "));
+    }
+
+    #[test]
+    fn the_header_spans_the_body_unless_full_size_is_asked_for() {
+        let mut source = String::from("{title: T}\n{artist: A}\n{key: C}\n");
+        for verse in 0..3 {
+            source.push_str(&format!("{{sov: V{verse}}}\n"));
+            for line in 0..4 {
+                source.push_str(&format!("[C]a fairly long line of words {line}\n"));
+            }
+            source.push_str("{eov}\n");
+        }
+        let rule = |config: Config| {
+            let margin = config.margin_x;
+            let song = cpl_song::parse(&source).song;
+            let frame = App::new(song, config, Polarity::Light, &Fixed).frame(1200.0, 420.0);
+            assert!(frame.fits && frame.columns >= 2);
+            let rule = frame
+                .shapes
+                .iter()
+                .find(|s| s.group == 0 && s.stroke.is_none() && s.width > 100.0)
+                .expect("the header rule");
+            let lyrics = frame
+                .text
+                .iter()
+                .filter(|t| t.face == Face::Serif && t.group > 0);
+            let left = lyrics.map(|t| t.x).fold(f32::INFINITY, f32::min);
+            (rule.x, rule.width, left, margin)
+        };
+        let (x, width, left, margin) = rule(Config::default());
+        assert!(
+            (x - left).abs() < 0.01,
+            "the rule starts where the lyrics do"
+        );
+        assert!(
+            width < 1200.0 - 2.0 * margin - 1.0,
+            "and is as wide as the body"
+        );
+        let full = Config {
+            full_size_header: 1.0,
+            ..Config::default()
+        };
+        let (x, width, _, margin) = rule(full);
+        assert_eq!((x, width), (margin, 1200.0 - 2.0 * margin));
     }
 
     #[test]

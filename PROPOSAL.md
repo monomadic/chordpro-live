@@ -217,6 +217,10 @@ Least destructive first:
    lines; the other steps keep their numbers. The title, byline, pills and
    diagrams use a fixed point scale. The title wraps at word boundaries.
    The body columns are centred together within the content margins.
+   On a page that fits, the header spans what those columns span (or its
+   own narrowest width when that is wider) and is centred with them, so the
+   title and rule line up with the lyrics; `full_size_header = 1` in the
+   config keeps it from margin to margin (2026-12-24).
 4. Chord diagrams leave the header.
 5. Tablature sections fold to their label, which says `FOLDED`.
    **Settled (2026-10-29): tablature is a part for the player, not the

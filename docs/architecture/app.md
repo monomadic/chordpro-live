@@ -134,7 +134,7 @@ soft ink and its value in the ink on the byline's baseline; `meta_stroke`
 and `meta_pad` above zero draw each as an outlined capsule, as search's
 filter pills are. Faces come from the role (`Metrics::style`): the system
 serif for title, byline, lyrics and directions, the system sans for the
-rest, the monospace for tablature only. `keys.rs` composes the keys screen
+rest, the monospace for tablature only. On a page that fits, the header is drawn across the body columns' span, never narrower than it was laid out, unless `full_size_header` is set. `keys.rs` composes the keys screen
 (`?`) from its `GROUPS` table, the one list of keys shown to the player. A scroll
 page's group bounds include its shapes, so a pill shows only with its header.
 

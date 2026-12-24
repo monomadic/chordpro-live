@@ -27,9 +27,6 @@ automated checks. When every task in an epic is checked, the epic moves to
   and chord grids with drawn bar lines, so the monospace face leaves the
   page; a short-lived note when `[` `]` change the key (`Toast/Transpose`);
   key caps in the song page's status strip as search already has.
-- [ ] Decide with the user whether body columns hang from the header's left
-  margin instead of being centred (PROPOSAL.md says centred; the
-  Manuscript mock hangs them left, as a printed page does).
 - [ ] Check the Manuscript type in a real window at 1x and 2x and on a long
   setlist; so far it is checked through headless renders and one window
   capture.
