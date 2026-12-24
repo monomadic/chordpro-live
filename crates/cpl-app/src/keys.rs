@@ -37,6 +37,7 @@ pub const GROUPS: &[(&str, &[Row])] = &[
             (&["Home", "End"], "Top, bottom"),
             (&["V"], "Scroll or pages"),
             (&["T"], "Show or fold tablature"),
+            (&["C"], "The song's chords, large"),
             (&["I"], "Black on white, or white on black"),
             (&["F"], "Full screen"),
         ],

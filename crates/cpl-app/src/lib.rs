@@ -1,5 +1,6 @@
 //! Headless song-page composition. No window or GPU types cross this boundary.
 
+pub mod chords;
 pub mod keys;
 pub mod library;
 pub mod search;
@@ -328,6 +329,8 @@ pub struct Config {
     /// The search screen, in points: query, label and row text sizes, the
     /// header and row heights, the gap after each column, the results box's outline and corner, and the narrowest the
     /// title and artist columns may get before metadata columns drop.
+    /// The chords screen: the largest diagram unit, in points.
+    pub chords_size: f32,
     pub search_query_size: f32,
     pub search_label_size: f32,
     pub search_text_size: f32,
@@ -660,6 +663,7 @@ impl Config {
             status_size: take!("status_size"),
             status_drop: take!("status_drop"),
             max_columns: take!("max_columns"),
+            chords_size: take!("chords_size"),
             search_query_size: take!("search_query_size"),
             search_label_size: take!("search_label_size"),
             search_text_size: take!("search_text_size"),
@@ -792,7 +796,7 @@ pub struct App {
     /// generous width per status character, in em of the body, so composing
     /// never measures. System text narrows as it grows, so one size is not
     /// enough to set the hints flush with the right margin.
-    hint_widths: Vec<(f32, [f32; 3])>,
+    hint_widths: Vec<(f32, [f32; 4])>,
     status_char: f32,
 }
 
@@ -804,10 +808,13 @@ enum Hints {
     Page,
 }
 
-const HINTS: [&str; 3] = [
-    "[ ] transpose     v view     / search     ? keys",
-    "↑ ↓ scroll     v view     / search     ? keys",
-    "Space turn     v view     / search     ? keys",
+/// The last is what a strip too narrow for its own line keeps: where the
+/// rest are listed.
+const HINTS: [&str; 4] = [
+    "[ ] transpose     c chords     v view     / search     ? keys",
+    "↑ ↓ scroll     c chords     v view     / search     ? keys",
+    "Space turn     c chords     v view     / search     ? keys",
+    "? keys",
 ];
 
 const STATUS_SEPARATOR: &str = "   ·   ";
@@ -1174,14 +1181,17 @@ impl App {
             .iter()
             .min_by(|a, b| (a.0 - body).abs().total_cmp(&(b.0 - body).abs()))
             .expect("the floor is always measured");
-        let hint_width = widths[hints as usize] * body;
         let left_width = left.chars().count() as f32 * self.status_char * body;
-        let fits = left_width + 2.0 * body + hint_width <= width - 2.0 * c.margin_x;
+        let room = width - 2.0 * c.margin_x - left_width - 2.0 * body;
         let mut status = vec![text(left, c.margin_x)];
-        if fits {
+        // The mode's own hints, else only where every key is listed.
+        if let Some(hint) = [hints as usize, HINTS.len() - 1]
+            .into_iter()
+            .find(|&hint| widths[hint] * body <= room)
+        {
             status.push(text(
-                HINTS[hints as usize].to_owned(),
-                width - c.margin_x - hint_width,
+                HINTS[hint].to_owned(),
+                width - c.margin_x - widths[hint] * body,
             ));
         }
         status

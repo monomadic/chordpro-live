@@ -4,6 +4,21 @@ This is a record of implemented work and observed checks. `TASKS.md` holds
 open work; `PROPOSAL.md` holds design decisions. Dates are local to the project
 session. A passing headless test does not stand in for a visual window check.
 
+## 2026-12-24
+
+- **The chords screen (`c`).** Every chord the song uses as a large
+  fingering diagram, in centred rows that shrink from `chords_size` (44 pt)
+  toward the header's size until they fit, following the live transpose
+  and the song's `{define}`s, with a note naming the song's own voicings
+  and any chord with no fingering. The song page's status hints gained
+  `c chords`, and a strip too narrow for its hints now keeps `? keys`
+  rather than nothing. Checked with four tests in `chords.rs`, two new
+  goldens (light 1x, dark transposed 2x), headless renders at 1133x744 and
+  560x420, and one real 2x window opened with `--chords` (House of the
+  Rising Sun, 980x720). The hint change re-blessed fifteen goldens, each
+  differing only in its status strip. Unverified: the `c`, `[` `]` and
+  Escape keypresses in a window. Not built: the tuning line and ukulele.
+
 ## 2026-11-16
 
 - **Sections a file names itself.** Any `{start_of_name}` the spec does

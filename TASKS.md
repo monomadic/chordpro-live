@@ -31,6 +31,13 @@ automated checks. When every task in an epic is checked, the epic moves to
   unmeasured), and draw chord grids with ruled bar lines, so the monospace
   face leaves the page; a short-lived note when `[` `]` change the key (`Toast/Transpose`);
   key caps in the song page's status strip as search already has.
+- [ ] Chords screen, remaining (Figma "Chords" frame): keep `{tuning}` in
+  the parse and show it in the screen's byline (the code reads a `tuning`
+  metadata value, which nothing sets yet); the mock's `u ukulele` needs a
+  ukulele chord set, so it is neither drawn nor hinted; bring the mock's
+  status hints in step with the app's (`[ ] transpose     c or Esc back`);
+  press `c`, `[` `]` and Escape by hand in a window (so far it is reached
+  through `--chords`).
 - [ ] Check the Manuscript type in a real window at 1x and 2x and on a long
   setlist; so far it is checked through headless renders and one window
   capture.

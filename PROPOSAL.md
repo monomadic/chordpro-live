@@ -374,10 +374,17 @@ newest. Tab cycles the sort. Enter opens the selected row with every row,
 in order, as the setlist, so `n`/`p` on the page step through what was
 filtered; this replaces stepping the folder from inside search.
 
-**Chords** — `c` *(planned; the header's diagrams cover the song today)*. Fingering diagrams for every chord in the current song,
-following the live transpose, `{define}` winning over the database, the
-`{tuning}` shown. Diagrams are quads (above), so they are crisp at any size
-and need no image assets.
+**Chords** — `c` (built 2026-12-24). Fingering diagrams for every chord in the current song,
+following the live transpose, `{define}` winning over the database.
+Diagrams are quads (above), so they are crisp at any size and need no image
+assets: the screen is the header's diagram row drawn again at a larger unit
+(`chords_size`, 44 pt, the mock's 24 pt between strings), shrinking toward
+the header's until every row fits, in centred rows. A note under them names
+the voicings that are the song's own and the chords with no fingering.
+`c` or Escape returns to the page; `[` `]` `0`, the next and previous song,
+polarity and fullscreen act on the screen. *(Planned: the `{tuning}` shown,
+which the parser does not keep yet, and the mock's `u` for ukulele, which
+needs a ukulele chord set.)*
 
 **Tags and ratings** — a small editor over library metadata only, never over
 the song file. In search, digits 0–5 rate the selected row (0 clears) and

@@ -22,7 +22,7 @@ const PIXEL_TOLERANCE: f64 = 0.0002;
 /// (golden name, `chordpro-live render` arguments). Together they cover light and dark,
 /// fit, scroll and paged pages, compact chords, wrapped lines and titles,
 /// chords crowded over short syllables, tablature folded by the ladder and
-/// shown in wrapped systems, a chord grid with annotations, the search screen with its pills and
+/// shown in wrapped systems, a chord grid with annotations, the chords screen, the search screen with its pills and
 /// dropping columns, 1x and 2x, and body sizes from the
 /// 17 pt floor to the 28 pt maximum.
 const CASES: &[(&str, &[&str])] = &[
@@ -65,6 +65,31 @@ const CASES: &[(&str, &[&str])] = &[
             "--page",
             "2",
             "--dark",
+        ],
+    ),
+    (
+        "chords-house-980x720@1x",
+        &[
+            "testdata/house_of_the_rising_sun.cho",
+            "--chords",
+            "--size",
+            "980x720",
+            "--scale",
+            "1",
+        ],
+    ),
+    (
+        "chords-greensleeves-dark-560x420@2x",
+        &[
+            "testdata/greensleeves.cho",
+            "--chords",
+            "--dark",
+            "--transpose",
+            "2",
+            "--size",
+            "560x420",
+            "--scale",
+            "2",
         ],
     ),
     (

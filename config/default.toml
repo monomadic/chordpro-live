@@ -130,6 +130,10 @@ status_height = 2.176
 status_size = 0.706
 status_drop = 0.367
 max_columns = 4
+# The chords screen (`c`): the largest diagram unit, in points; diagrams
+# shrink from it to the header's until every row fits (the mock's Chords
+# frame sets its strings 24 pt apart).
+chords_size = 44
 # The search screen, in points (the Figma mock's Search frame).
 search_query_size = 28
 search_label_size = 12

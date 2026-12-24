@@ -94,6 +94,8 @@ struct Viewer {
     /// Keys go to search rather than the page.
     /// The keys screen (`?`) is up.
     keys: bool,
+    /// The chords screen (`c`) is up.
+    chords: bool,
     searching: bool,
     /// Search's result rows as last drawn, and the pointer in page points.
     rows: Option<RowsArea>,
@@ -150,6 +152,8 @@ struct PageRequest {
     max_texture_side: u32,
     /// Show the keys screen (`?`) instead of the song.
     keys: bool,
+    /// Show the chords screen (`c`) instead of the song.
+    chords: bool,
 }
 
 /// What the window thread sends the worker. Page requests may be coalesced
@@ -391,6 +395,9 @@ impl Worker {
         }
         if request.keys {
             return (self.answer_keys(request), true);
+        }
+        if request.chords && !self.setlist.is_empty() {
+            return (self.answer_chords(request), true);
         }
         // A request from before search replaced the setlist opens the new
         // setlist where search put it, at the top of the song.
@@ -849,15 +856,37 @@ impl Worker {
         }
     }
 
+    /// The chords screen for the request's song, composed whole.
+    fn answer_chords(&mut self, request: &PageRequest) -> ReadyPage {
+        // A request from before search replaced the setlist means the song
+        // search opened.
+        if request.setlist == self.setlist_id
+            && request.song != self.setlist.position()
+            && request.song < self.setlist.len()
+        {
+            self.setlist.go_to(request.song);
+        }
+        let (width, height) = request.logical();
+        let app = self.setlist.current(&CoreText);
+        app.polarity = request.polarity;
+        let frame = app.chords(width, height, &CoreText);
+        self.answer_screen(request, &frame, "Chords")
+    }
+
     /// The keys screen, composed whole; it holds no song state.
     fn answer_keys(&mut self, request: &PageRequest) -> ReadyPage {
         let (width, height) = request.logical();
         let frame = cpl_app::keys::frame(width, height, request.polarity, &self.config, &CoreText);
-        let page_px = ((height * request.scale).round() as u32).max(1);
+        self.answer_screen(request, &frame, "Keys")
+    }
+
+    /// A screen that stands in for the song page, one viewport tall.
+    fn answer_screen(&mut self, request: &PageRequest, frame: &Frame, title: &str) -> ReadyPage {
+        let page_px = ((frame.height * request.scale).round() as u32).max(1);
         let slab = compose_slab(
             &mut self.compositor,
             &mut self.next_slab_id,
-            &frame,
+            frame,
             page_px,
             request,
             0,
@@ -867,7 +896,7 @@ impl Worker {
         ReadyPage {
             generation: request.generation,
             song: self.setlist.position(),
-            title: "Keys".into(),
+            title: title.into(),
             max_offset: 0.0,
             pages: 1,
             view_offset: 0.0,
@@ -1199,6 +1228,7 @@ impl Viewer {
             setlist: self.setlist,
             max_texture_side: self.max_texture_side,
             keys: self.keys,
+            chords: self.chords,
         }));
     }
 
@@ -1574,6 +1604,31 @@ impl ApplicationHandler<PageReady> for Viewer {
                 }
                 // Any other key closes it too, then does what it always does.
                 _ if self.keys && self.close_keys() => {}
+                // The chords screen: `c` shows and leaves it, Escape leaves
+                // it. Transpose, the next song, polarity and fullscreen act
+                // on it; the keys that move the page have nothing to move.
+                Key::Named(NamedKey::Escape) if self.chords => {
+                    self.chords = false;
+                    self.request_page();
+                }
+                Key::Character(key)
+                    if !self.modifiers.super_key() && key.eq_ignore_ascii_case("c") =>
+                {
+                    self.chords = !self.chords;
+                    self.request_page();
+                }
+                Key::Character(key)
+                    if self.chords
+                        && (key.eq_ignore_ascii_case("v") || key.eq_ignore_ascii_case("t")) => {}
+                Key::Named(
+                    NamedKey::ArrowDown
+                    | NamedKey::ArrowUp
+                    | NamedKey::PageDown
+                    | NamedKey::PageUp
+                    | NamedKey::Space
+                    | NamedKey::Home
+                    | NamedKey::End,
+                ) if self.chords => {}
                 Key::Named(NamedKey::Escape) => event_loop.exit(),
                 // ⌘Q quits and ⌘F finds, as in any Mac app.
                 Key::Character(key)
@@ -1587,6 +1642,7 @@ impl ApplicationHandler<PageReady> for Viewer {
                         || self.modifiers.super_key() && key.eq_ignore_ascii_case("f") =>
                 {
                     self.searching = true;
+                    self.chords = false;
                     let _ = self.requests.send(ToWorker::OpenSearch(String::new()));
                     self.request_page();
                 }
@@ -1774,6 +1830,7 @@ usage: chordpro-live                      open the library of the current folder
        --search ris [--open 2 [--next 1]] open in search with a query typed,
                                           open the second result as Enter would,
                                           then step through them as n does
+       --chords                           open on the chords screen (`c` toggles)
        --store lib.toml                   keep ratings and tags in another sidecar
        --floor 10                         let body text go down to 10 pt before
                                           the page compacts or scrolls
@@ -1785,14 +1842,14 @@ usage: chordpro-live                      open the library of the current folder
        chordpro-live print <song.cho>     print the parsed lyrics
        chordpro-live render <song.cho|sample> --out page.png [--size 980x720]
            [--scale 1|2] [--dark] [--scroll P | --page N] [--tabs show|fold]
-           [--transpose N] [--floor PT] [--config my.toml]
+           [--transpose N] [--chords] [--floor PT] [--config my.toml]
                                           write what the window would show
        chordpro-live conform [<song.cho|folder>...] [--table note.md [--check]]
                                           compare cpl-song's parse with the
                                           reference chordpro's, construct by
                                           construct and file by file
 In the viewer: f fullscreen, / o or ⌘F search, ⌘Q quits, i polarity, v scroll or paged, t fold or show tablature,
-? lists every key. [ ] transpose down or up a semitone, 0 back to the chords as written,
+? lists every key, c shows the song's chords large. [ ] transpose down or up a semitone, 0 back to the chords as written,
 n / p or ← → next and previous song, ↑ ↓ / Space / Page Up / Page Down / Home / End scroll or turn
 pages, q or Escape quits.";
 
@@ -1948,6 +2005,7 @@ fn render_main(mut args: Vec<String>) -> ExitCode {
     let mut transpose = 0;
     let mut search = None;
     let mut keys = false;
+    let mut chords = false;
     let mut store = None;
     let mut config_path = None;
     let mut floor = None;
@@ -2009,6 +2067,10 @@ fn render_main(mut args: Vec<String>) -> ExitCode {
             }
             "--keys" => {
                 keys = true;
+                true
+            }
+            "--chords" => {
+                chords = true;
                 true
             }
             _ if source.is_none() && !arg.starts_with('-') => {
@@ -2108,6 +2170,7 @@ fn render_main(mut args: Vec<String>) -> ExitCode {
         setlist: 0,
         max_texture_side: 8192,
         keys,
+        chords,
     };
     worker.restore_transposes();
     worker.transpose(0, 0, Shift::By(transpose));
@@ -2144,6 +2207,7 @@ fn main() -> ExitCode {
     let mut start_fullscreen = false;
     let mut dark = false;
     let mut start_keys = false;
+    let mut start_chords = false;
     args.retain(|arg| match arg.as_str() {
         "--paged" => {
             paged = true;
@@ -2159,6 +2223,10 @@ fn main() -> ExitCode {
         }
         "--keys" => {
             start_keys = true;
+            false
+        }
+        "--chords" => {
+            start_chords = true;
             false
         }
         _ => true,
@@ -2550,6 +2618,7 @@ fn main() -> ExitCode {
         toggles: Vec::new(),
         hand: false,
         keys: start_keys,
+        chords: start_chords,
         searching,
         rows: None,
         pointer: None,
