@@ -45,7 +45,7 @@ open it as a setlist; folders use song files in name order.
 On the page, set as a lead sheet in two families (the system serif for the
 words, the system sans for the notation): a header with the key, tempo and
 time beside the byline and a chord diagram for every
-chord used, chord names in the Theme menu's accent; tablature as small, soft staves (ruled strings and bar lines with the fret numbers on them) that wrap into systems at bar
+chord used, chord names in the Theme menu's accent; tablature as small, compact staves (ruled strings and bar lines with the fret numbers on them) that wrap into systems at bar
 lines, folded when a song opens (`t` or a click on the label shows it); an overflowing song scrolls or,
 with `v`, turns pages.
 

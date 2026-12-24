@@ -312,6 +312,10 @@ pub struct Config {
     /// How far above a tab row's baseline its string is ruled, so the line
     /// runs through the middle of the fret numbers.
     pub tab_line_rise: f32,
+    /// The weight of the bar that opens each system.
+    pub tab_open_bar: f32,
+    /// How far a row of text directly over a staff is raised.
+    pub tab_text_rise: f32,
     pub status_height: f32,
     /// Status strip text size, and its baseline above the bottom margin.
     pub status_size: f32,
@@ -640,6 +644,8 @@ impl Config {
             tab_inset: take!("tab_inset"),
             tab_rule: take!("tab_rule"),
             tab_line_rise: take!("tab_line_rise"),
+            tab_open_bar: take!("tab_open_bar"),
+            tab_text_rise: take!("tab_text_rise"),
             status_height: take!("status_height"),
             status_size: take!("status_size"),
             status_drop: take!("status_drop"),
@@ -2012,31 +2018,93 @@ impl App {
                                 section_y += c.tab_system_gap * body;
                             }
                             let mut strings: Vec<(f32, Vec<char>)> = Vec::new();
-                            for (row, &line) in system.rows.iter().zip(&system.lines) {
-                                let cells: Vec<char> = row.chars().collect();
-                                // What is ruled is not also set as type.
-                                let content: String = if line {
-                                    cells
-                                        .iter()
-                                        .map(|c| if matches!(c, '-' | '|') { ' ' } else { *c })
-                                        .collect::<String>()
-                                        .trim_end()
-                                        .to_owned()
-                                } else {
-                                    row.clone()
-                                };
-                                if !content.is_empty() {
+                            let bar_at = |row: &String| row.chars().position(|c| c == '|');
+                            let opening = (system.rows.iter().zip(&system.lines))
+                                .filter(|(_, line)| **line)
+                                .filter_map(|(row, _)| bar_at(row))
+                                .min();
+                            // Standard tuning needs no string names, and the
+                            // staff then starts at the column's edge.
+                            let names: String = (system.rows.iter().zip(&system.lines))
+                                .filter(|(_, line)| **line)
+                                .map(|(row, _)| row.chars().next().unwrap_or(' '))
+                                .collect();
+                            let standard =
+                                opening == Some(1) && names.eq_ignore_ascii_case("ebgdae");
+                            let left = if standard {
+                                left - 1.5 * advance - rule / 2.0 + c.tab_open_bar * body
+                            } else {
+                                left
+                            };
+                            // A system that is only a note is set whole.
+                            let note = !system.lines.contains(&true);
+                            for (index, (row, &line)) in
+                                system.rows.iter().zip(&system.lines).enumerate()
+                            {
+                                // Text over the staff clears the numbers
+                                // on its first string.
+                                let over = !line && system.lines.get(index + 1) == Some(&true);
+                                let baseline = section_y
+                                    + (c.tab_baseline - if over { c.tab_text_rise } else { 0.0 })
+                                        * body;
+                                let cells: Vec<char> = if note {
                                     frame.text.push(Text {
                                         group: line_group,
-                                        content,
+                                        content: row.trim_start().to_owned(),
                                         x: left,
-                                        baseline: section_y + c.tab_baseline * body,
+                                        baseline,
                                         size: c.tab_size * body,
                                         weight: 400,
-                                        face: Face::Monospace,
+                                        face: Face::System,
                                         tracking: 0.0,
                                         ink: Ink::Soft,
                                     });
+                                    Vec::new()
+                                } else {
+                                    row.chars().collect()
+                                };
+                                // What is ruled is not also set as type.
+                                // Each fret number, technique or word is
+                                // set in the sans face at its own column,
+                                // so the grid holds without the
+                                // monospaced face; a string's name is
+                                // softer than what is played on it.
+                                let ruled = |c: char| line && matches!(c, '-' | '|');
+                                let mut at = 0;
+                                while at < cells.len() {
+                                    if cells[at] == ' ' || ruled(cells[at]) {
+                                        at += 1;
+                                        continue;
+                                    }
+                                    let mut end = at;
+                                    while end < cells.len()
+                                        && cells[end] != ' '
+                                        && !ruled(cells[end])
+                                    {
+                                        end += 1;
+                                    }
+                                    let name =
+                                        line && cells[end..].first() == Some(&'|') && at == 0;
+                                    if name && standard {
+                                        at = end;
+                                        continue;
+                                    }
+                                    frame.text.push(Text {
+                                        group: line_group,
+                                        content: cells[at..end].iter().collect(),
+                                        x: left + at as f32 * advance,
+                                        baseline,
+                                        size: c.tab_size * body,
+                                        weight: 500,
+                                        face: Face::System,
+                                        tracking: 0.0,
+                                        ink: if line && !name {
+                                            Ink::Strong
+                                        } else {
+                                            Ink::Soft
+                                        },
+                                    });
+                                    at = end;
                                 }
                                 if line {
                                     let y = section_y + (c.tab_baseline - c.tab_line_rise) * body;
@@ -2064,7 +2132,7 @@ impl App {
                                                 height: rule,
                                                 radius: 0.0,
                                                 stroke: None,
-                                                ink: Ink::Faint,
+                                                ink: Ink::Soft,
                                             });
                                         }
                                         start = end;
@@ -2078,7 +2146,13 @@ impl App {
                             }
                             // Bar lines: one rule down each run of strings
                             // that carry a bar in the same column.
+                            // The first bar opens the system and is heavy.
                             for column in 0..system.columns {
+                                let weight = if opening == Some(column) {
+                                    c.tab_open_bar * body
+                                } else {
+                                    rule
+                                };
                                 let mut run: Option<(f32, f32)> = None;
                                 let mut flush = |run: &mut Option<(f32, f32)>| {
                                     if let Some((top, bottom)) = run.take() {
@@ -2090,13 +2164,14 @@ impl App {
                                         };
                                         frame.shapes.push(Shape {
                                             group: line_group,
-                                            x: left + (column as f32 + 0.5) * advance - rule / 2.0,
+                                            x: left + (column as f32 + 0.5) * advance + rule / 2.0
+                                                - weight,
                                             y: top - reach - rule / 2.0,
-                                            width: rule,
+                                            width: weight,
                                             height: bottom - top + 2.0 * reach + rule,
                                             radius: 0.0,
                                             stroke: None,
-                                            ink: Ink::Faint,
+                                            ink: Ink::Strong,
                                         });
                                     }
                                 };
@@ -2247,6 +2322,13 @@ mod tests {
             .find(|item| item.group != 0)
             .or_else(|| matching().next())
             .unwrap_or_else(|| panic!("{content:?} not drawn"))
+    }
+
+    /// The heavy bar that opens each tab system on the page.
+    fn opening_bars(frame: &Frame) -> Vec<&Shape> {
+        let bars = || (frame.shapes.iter()).filter(|s| s.group != 0 && s.height > s.width * 4.0);
+        let thin = bars().map(|s| s.width).fold(f32::INFINITY, f32::min);
+        bars().filter(|s| s.width > thin * 2.5).collect()
     }
 
     fn count(frame: &Frame, content: &str) -> usize {
@@ -2406,13 +2488,14 @@ mod tests {
         assert!(frame.fits);
         assert_eq!(frame.columns, 1);
         assert_eq!(count(&frame, "INTRO"), 1);
-        let (e, b, alpha) = (
-            find(&frame, "e   3"),
-            find(&frame, "B   1"),
-            find(&frame, "Alpha"),
+        let (e, b, alpha) = (find(&frame, "3"), find(&frame, "1"), find(&frame, "Alpha"));
+        assert_eq!(e.face, Face::System);
+        assert_eq!(e.ink, Ink::Strong);
+        assert_eq!(
+            find(&frame, "e").ink,
+            Ink::Soft,
+            "a string's name is softer"
         );
-        assert_eq!(e.face, Face::Monospace);
-        assert_eq!(e.ink, Ink::Soft);
         assert!(
             e.size < alpha.size,
             "tab {} under lyric {}",
@@ -2426,7 +2509,6 @@ mod tests {
         let ruled: Vec<&Shape> = (frame.shapes.iter())
             .filter(|shape| shape.group == e.group)
             .collect();
-        assert!(ruled.iter().all(|shape| shape.ink == Ink::Faint));
         let string = |row: &Text| {
             ruled
                 .iter()
@@ -2436,7 +2518,8 @@ mod tests {
         let bars: Vec<&&Shape> = ruled.iter().filter(|s| s.height > s.width).collect();
         assert_eq!(bars.len(), 2, "the bar after the names and the closing one");
         for bar in bars {
-            assert!(bar.x >= e.x && bar.y > e.baseline - e.size);
+            assert!(bar.x < e.x || bar.x > e.x + e.size);
+            assert!(bar.y > e.baseline - e.size);
             assert!(bar.y + bar.height > b.baseline - b.size && bar.y + bar.height < b.baseline);
         }
         assert!(!app.tabs_folded(900.0, 600.0));
@@ -2462,41 +2545,30 @@ mod tests {
         app.set_tabs(Tabs::Show);
         let (width, height) = (420.0, 300.0);
         let page = app.page(width, height);
-        let rows: Vec<&Text> = page
-            .text
-            .iter()
-            .filter(|item| item.content.starts_with("e "))
-            .collect();
-        assert!(rows.len() > 1, "the staff wraps");
-        for row in &rows {
-            assert!(
-                row.x + row.content.len() as f32 * row.size * 0.5 <= width - app.config().margin_x
-            );
+        assert!(opening_bars(&page).len() > 1, "the staff wraps");
+        for number in page.text.iter().filter(|item| item.content == "7") {
+            assert!(number.x + number.size <= width - app.config().margin_x);
         }
-        // Each system's six rows share one group, so a view shows all of a
-        // system or none of it.
+        // Each system's six strings share one group, so a view shows all of
+        // a system or none of it.
+        let whole = |text: &[Text], group: usize| {
+            let sevens = (text.iter())
+                .filter(|i| i.group == group && i.content == "7")
+                .count();
+            sevens > 0 && sevens % 6 == 0
+        };
         for offset in [0.0, 40.0, 90.0, 140.0, 200.0] {
             let (view, _) = app.frame_scrolled(width, height, offset);
-            let staff_row = |i: &Text| i.content.chars().nth(1) == Some(' ');
-            for item in view.text.iter().filter(|i| i.content.starts_with("e ")) {
-                let group = item.group;
-                let shown = view
-                    .text
-                    .iter()
-                    .filter(|i| i.group == group && staff_row(i))
-                    .count();
-                assert_eq!(shown, 6, "offset {offset}: system cut");
+            for bar in opening_bars(&view) {
+                assert!(whole(&view.text, bar.group), "offset {offset}: system cut");
             }
         }
         for page in 0..app.page_count(width, height) {
             let view = app.page_view(width, height, page);
             let (top, bottom) = view.band;
             let shown: Vec<Text> = page_items(&app, width, height, view.offset, top, bottom);
-            for item in shown.iter().filter(|i| i.content.starts_with("e ")) {
-                let rows = shown
-                    .iter()
-                    .filter(|i| i.group == item.group && i.content.chars().nth(1) == Some(' '));
-                assert_eq!(rows.count(), 6);
+            for item in shown.iter().filter(|i| i.content == "7") {
+                assert!(whole(&shown, item.group));
             }
         }
     }
@@ -2549,13 +2621,7 @@ mod tests {
         let auto = at_step(&app, width, 5);
         let height = auto.height;
         assert!(app.tabs_folded(width, height));
-        let staff = |frame: &Frame| {
-            frame
-                .text
-                .iter()
-                .filter(|item| item.content.starts_with("e "))
-                .count()
-        };
+        let staff = |frame: &Frame| opening_bars(frame).len();
         assert_eq!(staff(&auto), 0);
         assert_eq!(count(&auto, "INTRO"), 1);
         // Beside the label, whether that sits above the section or in the
@@ -2627,9 +2693,9 @@ mod tests {
         let (first, max_offset) = app.frame_scrolled(450.0, 260.0, 0.0);
         assert!(max_offset > 0.0);
         assert_eq!(count(&first, "TAB"), 1);
-        assert_eq!(count(&first, "e   3"), 1);
+        assert_eq!(count(&first, "e"), 1);
         let (last, _) = app.frame_scrolled(450.0, 260.0, max_offset);
-        assert_eq!(count(&last, "e   3"), 0);
+        assert_eq!(count(&last, "e"), 0);
         assert_eq!(count(&last, "Line 17"), 1);
     }
 
@@ -2646,7 +2712,7 @@ mod tests {
         app.set_tabs(Tabs::Show);
         let (first, max_offset) = app.frame_scrolled(450.0, 300.0, 0.0);
         assert!(max_offset > 0.0);
-        assert_eq!(count(&first, "e   3"), 1);
+        assert_eq!(count(&first, "e"), 1);
         assert_eq!(count(&first, "INTRO"), 1);
         assert_eq!(count(&first, "Am"), 1);
         assert!(!first.text.iter().any(|item| item.content.trim().is_empty()));
@@ -2658,7 +2724,7 @@ mod tests {
             "{title: Test}\n{start_of_tab: Intro}\ne|--3---|\n{end_of_tab}\n{start_of_verse: A}\n[C]Alpha\n{end_of_verse}",
         );
         let frame = app.frame(500.0, 900.0);
-        assert_eq!(count(&frame, "e   3"), 0);
+        assert_eq!(count(&frame, "e"), 0);
         let label = find(&frame, "INTRO");
         let cue = frame
             .text
@@ -2673,7 +2739,7 @@ mod tests {
         // Shown, the label is still the switch; a verse label never is.
         app.set_tabs(Tabs::Show);
         let frame = app.frame(500.0, 900.0);
-        assert_eq!(count(&frame, "e   3"), 1);
+        assert_eq!(count(&frame, "e"), 1);
         assert_eq!(frame.toggles.len(), 1);
         let label = find(&frame, "INTRO");
         assert!(frame.toggles[0].contains(label.x + 1.0, label.baseline - 1.0));
@@ -2715,7 +2781,7 @@ mod tests {
         );
         app.set_tabs(Tabs::Show);
         let frame = app.frame(900.0, 600.0);
-        assert_eq!(count(&frame, "e   3"), 1);
+        assert_eq!(count(&frame, "e"), 1);
         assert_eq!(count(&frame, "Slide up on repeat"), 1);
     }
 

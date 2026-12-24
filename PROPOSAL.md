@@ -224,11 +224,13 @@ Least destructive first:
 4. Chord diagrams leave the header.
 5. Tablature sections fold to their label, which says `FOLDED`.
    **Settled (2026-10-29): tablature is a part for the player, not the
-   singer's text.** It is set in the monospaced face at `tab_size` (0.78 of
-   the body) in the soft ink, so it never outweighs the words. Since
-   2026-12-24 it is drawn as a staff, as printed tab is: a faint hairline
-   per string, broken where a fret number sits on it, and bar lines ruled
-   across the strings, in place of typed dashes and bars; its first rendering at body size and strong ink overwhelmed them.
+   singer's text.** It is small (`tab_size`, 0.6 of the body), so it never
+   outweighs the words. Since 2026-12-24 it is drawn as a compact staff, as
+   printed tab is: a soft hairline per string, close together, broken where
+   a fret number sits on it; fret numbers in the sans face in the full ink;
+   bar lines ruled across the strings, the one that opens a system heavy;
+   string names only when the tuning is not standard. It first was typed
+   dashes in the monospaced face at 0.78 of the body in the soft ink; its first rendering at body size and strong ink overwhelmed them.
    A staff (consecutive tab lines) is one unit: when it is wider than the
    page it breaks every row at the same column, preferring a bar line,
    otherwise between frets, never inside a fret number or technique, as

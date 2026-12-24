@@ -22,10 +22,14 @@ automated checks. When every task in an epic is checked, the epic moves to
 
 ## P2 — complete the proposed viewer
 
-- [ ] Manuscript page, remaining (Figma "Manuscript" page): set the fret
-  numbers of the drawn staves in the sans face rather than the monospaced
-  one (needs their widths measured), and draw chord grids with ruled bar
-  lines, so the monospace face leaves the page; a short-lived note when `[` `]` change the key (`Toast/Transpose`);
+- [ ] Chord grids share `tab_size` with tablature, so the compact staff
+  (0.6 of the body, was 0.78) shrank grid rows too. Give grids their own
+  size, or draw them, so a grid's chords are not smaller than chords over
+  lyrics.
+- [ ] Manuscript page, remaining (Figma "Manuscript" page): centre each
+  fret number on its column (they are set from the column's left edge,
+  unmeasured), and draw chord grids with ruled bar lines, so the monospace
+  face leaves the page; a short-lived note when `[` `]` change the key (`Toast/Transpose`);
   key caps in the song page's status strip as search already has.
 - [ ] Check the Manuscript type in a real window at 1x and 2x and on a long
   setlist; so far it is checked through headless renders and one window

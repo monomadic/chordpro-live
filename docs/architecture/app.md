@@ -68,13 +68,17 @@ viewport.
 ## Tablature
 
 A shown tab section draws each system of its staves (see
-[layout](layout.md)) as one group: its rows in the monospaced face at
-`tab_size`, in the soft ink, `tab_inset` from the column's edge. A staff
-line's dashes and bar lines are not set as type: each run of dashes is a
-faint hairline `tab_rule` thick, `tab_line_rise` above the row's baseline,
-and each column of bars is one rule down the strings that carry it, so
-fret numbers sit in the gaps of their string. Text rows over or under the
-staff are set whole. Rows are `tab_row` apart, with the
+[layout](layout.md)) as one group, a compact staff. Columns are the
+monospaced advance at `tab_size` that layout measured, but nothing is set
+in that face: each fret number, technique or word is its own run in the
+sans face at its column, numbers in the strong ink and text in the soft.
+A staff line's dashes and bars are ruled: each run of dashes is a soft
+hairline `tab_rule` thick, `tab_line_rise` above the row's baseline, and
+each column of bars is one strong rule down the strings that carry it,
+`tab_open_bar` thick for the bar that opens the system. String names are
+drawn only when they are not standard tuning (`e B G D A E`); otherwise
+the staff starts at the column's edge. A row of text directly over a staff
+is raised `tab_text_rise`, and a system that is only a note is set whole. Rows are `tab_row` apart, with the
 baseline at `tab_baseline`, and systems are `tab_system_gap` apart. A
 paged or scrolled view therefore never cuts a system. A folded tab draws its
 label and a faint `· FOLDED` cue, or `FOLDED` in the column when the label
