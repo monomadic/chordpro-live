@@ -282,6 +282,10 @@ pub struct Config {
     /// or its own narrowest width when that is wider, so title, rule and
     /// metadata line up with the lyrics under them.
     pub full_size_header: f32,
+    /// Above zero, the body's columns (and the header over them) are
+    /// centred in the content box. At zero they hang from the left margin,
+    /// as a printed page does.
+    pub centred_columns: f32,
     /// Chord diagrams, in body sizes: name and mark text, string and fret
     /// spacing, fret rows shown, the name, mark and finger rows, the gaps
     /// between diagrams, rows and above them, and the grid line, nut and
@@ -466,7 +470,7 @@ impl Config {
             // An outline and its padding may be zero: no capsule is drawn.
             let may_be_zero = matches!(
                 key,
-                "meta_stroke" | "meta_pad" | "full_size_header" | "tab_inset"
+                "meta_stroke" | "meta_pad" | "full_size_header" | "centred_columns" | "tab_inset"
             );
             if !value.is_finite() || value < 0.0 || (value == 0.0 && !may_be_zero) {
                 return Err(format!("line {}: value must be positive", index + 1));
@@ -623,6 +627,7 @@ impl Config {
             meta_gap: take!("meta_gap"),
             meta_stroke: take!("meta_stroke"),
             full_size_header: take!("full_size_header"),
+            centred_columns: take!("centred_columns"),
             diagram_name_size: take!("diagram_name_size"),
             diagram_mark_size: take!("diagram_mark_size"),
             diagram_string_gap: take!("diagram_string_gap"),
@@ -1786,9 +1791,12 @@ impl App {
             let need = layout.block_width.max(pills_need).max(diagrams_need) * header_size;
             let wrap = self.viewport(width, height, body).width * body;
             let span = (occupied * body).max(need).min(content);
-            // Centred where the body's columns are centred.
-            let x =
-                (c.margin_x + (wrap - span) / 2.0).clamp(c.margin_x, c.margin_x + content - span);
+            // Where the body's columns are: at the left margin, or centred.
+            let x = if c.centred_columns > 0.0 {
+                (c.margin_x + (wrap - span) / 2.0).clamp(c.margin_x, c.margin_x + content - span)
+            } else {
+                c.margin_x
+            };
             (x, span)
         };
         // Pills beside the title are laid out against the content box's
@@ -1908,7 +1916,11 @@ impl App {
                 .collect();
             let occupied = column_widths.iter().sum::<f32>()
                 + c.column_gutter * columns.len().saturating_sub(1) as f32;
-            let mut column_x = c.margin_x + (wrap - occupied).max(0.0) * body / 2.0;
+            let mut column_x = if c.centred_columns > 0.0 {
+                c.margin_x + (wrap - occupied).max(0.0) * body / 2.0
+            } else {
+                c.margin_x
+            };
             let mut line_group = 1;
             for (range, column_width) in columns.iter().zip(column_widths) {
                 let mut section_y = y;
@@ -2396,7 +2408,8 @@ mod tests {
             .map(|l| find(&frame, l))
             .collect();
         assert!(lyrics.windows(2).all(|pair| pair[0].x < pair[1].x));
-        assert!(lyrics[0].x > app.config().margin_x);
+        // The first column hangs from the left margin.
+        assert_eq!(lyrics[0].x, app.config().margin_x);
         assert!(lyrics.iter().all(|item| item.size >= 17.0));
         assert!(lyrics.iter().all(|item| item.size == lyrics[0].size));
     }

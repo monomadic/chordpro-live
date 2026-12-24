@@ -33,9 +33,12 @@ cost_inline_chords = 8
 header_gap = 0.941
 # 0: on a page that fits, the header (title, byline, metadata, rule and
 # chord diagrams) spans what the body's columns span, or its own narrowest
-# width when that is wider, centred with them. 1: it always spans the page
-# from margin to margin.
+# width when that is wider. 1: it always spans the page from margin to
+# margin.
 full_size_header = 0
+# 0: the body's columns, and the header over them, hang from the left margin
+# as a printed page does. 1: they are centred in the window together.
+centred_columns = 0
 # The Figma "Manuscript" page at body 17. Two families, as an engraved lead
 # sheet: the system serif (New York) sets the words, the system sans the
 # notation. `Score/Chord` SF Pro Bold 12/16 pt over `Score/Lyric` serif
