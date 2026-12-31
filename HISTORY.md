@@ -6,6 +6,13 @@ session. A passing headless test does not stand in for a visual window check.
 
 ## 2026-12-31
 
+- **Confetti Gradient app icon.** Made the blue and pink glitter pick
+  the default with a matching sapphire-to-magenta background. Kept the
+  black version and Vermilion as alternatives. Verified all ten ICNS
+  representations, strict signing and seven offscreen NSWorkspace renders
+  from 16 to 512 px. The workspace tests passed. Live Finder and Dock
+  appearance were not checked.
+
 - **Vermilion app icon.** Replaced the rainbow LIVE pick with a red pick
   bearing an ivory C and three strings. Kept the previous icon as an alternative.
   Verified all ten native ICNS representations and inspected the signed

@@ -1,21 +1,23 @@
 # macOS app icon
 
-**Vermilion** is the app icon. The ivory C on the pick doubles as a guitar
-sound hole, with three strings running out to the edge. The previous
-rainbow pick with gold LIVE lettering remains available as `icon-01.icns`.
+**Confetti Gradient** is the app icon. Its background follows the blue
+and pink glitter in the pick. The built-in image generator adapted
+[Confetti on black](wild/confetti.png) for this version. Earlier defaults
+remain available as [Vermilion](vermilion.icns) and [the rainbow LIVE pick](icon-01.icns).
 
-`packaging/build-app.sh` copies `vermilion.icns` to
+`packaging/build-app.sh` copies `confetti-gradient.icns` to
 `ChordProLive.app/Contents/Resources/AppIcon.icns`. To change the app icon,
 point `ICON` in that script at another `.icns` here.
 
-Run `assets/icons/build-vermilion.sh` on macOS to regenerate the ICNS from
-`vermilion.png`. Keep the 1024 × 1024 master opaque and full bleed so macOS
+Run `assets/icons/build-icon.sh` on macOS to regenerate the ICNS from
+`confetti-gradient.png`. Pass a file stem such as `vermilion` to rebuild
+an alternative. Keep the 1024 × 1024 master opaque and full bleed so macOS
 26 can apply its own corners. Transparent padding produced an extra light
 tile at some sizes. Use `iconutil` for the ten standard and Retina images.
 The older PNG-only exporter passed its own checks but produced garbled
 16 and 32 px images when drawn through NSWorkspace.
 
-The built-in image generator made the original pick
+The built-in image generator made the Vermilion pick
 (`exec-69731f2a-ea09-428f-a326-58cd18dabafa.png`). The master uses a
 1196 px square crop at (16, 46) with a graphite backing in the corners.
 
@@ -27,7 +29,7 @@ Encore keep their original 1254 × 1254 artwork. The ICNS files use
 sheets show the icons rendered by macOS.
 
 **[Finishes](finishes/)** includes Ivory, Tortoise, Cobalt and Blackguard.
-The first icon on the sheet is the current Vermilion for comparison.
+The first icon on the sheet is Vermilion for comparison.
 
 ![Vermilion and four alternative finishes](finishes/preview.png)
 

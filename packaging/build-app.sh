@@ -29,7 +29,7 @@ OPEN_AFTER=0
 INSTALL_AFTER=0
 # The app icon: a complete .icns (16 to 1024 px). To change it, point this
 # at another .icns in assets/icons/.
-ICON="$ROOT/assets/icons/vermilion.icns"
+ICON="$ROOT/assets/icons/confetti-gradient.icns"
 
 while [ $# -gt 0 ]; do
   case "$1" in
