@@ -167,7 +167,7 @@ screencapture -x -l "$(swift scripts/window-id.swift | head -1)" shot.png
 **App bundle.** `packaging/build-app.sh` builds
 `target/release/bundle/ChordProLive.app`: the release binary, `Info.plist`
 from `packaging/Info.plist.in` and `packaging/version.sh`,
-`assets/icons/icon-01.icns` as its icon, ad-hoc signed and registered with
+`assets/icons/vermilion.icns` as its icon, ad-hoc signed and registered with
 LaunchServices. `--install` copies it to /Applications and `--open`
 launches it; launched from Finder it opens `~/Music/ChordPro`, made on first
 launch. The repo folder carries a `com.apple.macl` privacy label, so macOS

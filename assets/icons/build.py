@@ -1,4 +1,4 @@
-"""Rebuild the ICNS containers from their RGBA PNG masters (requires Pillow)."""
+"""Rebuild the split-pick alternatives from their RGBA masters (requires Pillow)."""
 from pathlib import Path
 import io
 import struct

@@ -1,8 +1,23 @@
 # macOS app icon
 
-`icon-01.icns` **is the app icon**: `packaging/build-app.sh` copies it to
+**Vermilion** is the app icon. The ivory C on the pick doubles as a guitar
+sound hole, with three strings running out to the edge. The previous
+rainbow pick with gold LIVE lettering remains available as `icon-01.icns`.
+
+`packaging/build-app.sh` copies `vermilion.icns` to
 `ChordProLive.app/Contents/Resources/AppIcon.icns`. To change the app icon,
 point `ICON` in that script at another `.icns` here.
+
+Run `assets/icons/build-vermilion.sh` on macOS to regenerate the ICNS from
+`vermilion.png`. Keep the 1024 × 1024 master opaque and full bleed so macOS
+26 can apply its own corners. Transparent padding produced an extra light
+tile at some sizes. Use `iconutil` for the ten standard and Retina images.
+The older PNG-only exporter passed its own checks but produced garbled
+16 and 32 px images when drawn through NSWorkspace.
+
+The built-in image generator made the original pick
+(`exec-69731f2a-ea09-428f-a326-58cd18dabafa.png`). The master uses a
+1196 px square crop at (16, 46) with a graphite backing in the corners.
 
 ## Alternatives
 
@@ -30,7 +45,7 @@ wide on a transparent 1024-pixel canvas, and resize with Lanczos filtering.
 The ICNS containers store PNG chunks resized with Pillow; all representations decoded
 successfully. Apple's `iconutil` rejected the intermediate iconsets on this host.
 
-To regenerate and validate the containers from the masters, run
+To regenerate and validate the split-pick alternatives from their masters, run
 `python3 assets/icons/build.py` with Pillow installed. The exporter includes
 standard and Retina PNG representations in the ICNS container.
 

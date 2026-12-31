@@ -543,7 +543,7 @@ project, no Xcode.app dependency.**
   needs to link on macOS anyway.
 - `packaging/build-app.sh` assembles `ChordProLive.app`: the binary,
   `Info.plist.in` rendered with the version, `AppIcon.icns` copied from a
-  committed, complete `.icns` in `assets/icons/` (now `icon-01.icns`; the
+  committed, complete `.icns` in `assets/icons/` (now `vermilion.icns`; the
   script names it, so swapping the icon is one line), ad-hoc
   `codesign` (ships with macOS), `lsregister -f` so an in-place reinstall is
   seen. `check-icon.swift` *(planned)* runs under `swift` from the Command Line Tools and

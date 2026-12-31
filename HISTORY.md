@@ -4,6 +4,15 @@ This is a record of implemented work and observed checks. `TASKS.md` holds
 open work; `PROPOSAL.md` holds design decisions. Dates are local to the project
 session. A passing headless test does not stand in for a visual window check.
 
+## 2026-12-31
+
+- **Vermilion app icon.** Replaced the rainbow LIVE pick with a red pick
+  bearing an ivory C and three strings. Kept the previous icon as an alternative.
+  Verified all ten native ICNS representations and inspected the signed
+  bundle through NSWorkspace at 16, 32, 48, 64, 128, 256 and 512 px.
+  At 16 px the strings merge. Workspace tests passed. The live Dock and
+  Finder were not inspected.
+
 ## 2026-12-24
 
 - **The chords screen (`c`).** Every chord the song uses as a large
