@@ -36,6 +36,11 @@ the C and strings design. The two neon green options are
 
 ![Acid, Limewire, Afterglow, Sour Pop, Meltdown, Hologram, Arcade, Confetti and Supernova](wild/preview.png)
 
+**[Encore](encore/)** pairs each pick with its own background, from
+Fuzz’s purple checkerboard to Poolside’s sunlit water.
+
+![Fuzz, Poolside, Hot Rod, Disco, Pop Art and Morpho](encore/preview.png)
+
 ## Split-pick alternatives
 
 - `split-pick.icns`: original blue/red split-pick concept (number 2 from the
