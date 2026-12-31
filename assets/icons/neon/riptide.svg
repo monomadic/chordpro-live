@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>ChordPro Live — Riptide</title>
+  <rect width="1024" height="1024" fill="#FF009D"/>
+  <defs>
+    <clipPath id="pick">
+      <path d="M512 80 C315 80 144 170 144 334 C144 509 333 794 441 906 C467 933 490 946 512 946 C534 946 557 933 583 906 C691 794 880 509 880 334 C880 170 709 80 512 80 Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#pick)">
+    <rect width="1024" height="1024" fill="#00FFEF"/>
+    <g fill="#000000">
+      <path d="M640 336 A224 228 0 1 0 640 560 H530 A136 144 0 1 1 530 336 Z"/>
+      <path d="M392 368 H1024 V400 H392 Z M392 432 H1024 V464 H392 Z M392 496 H1024 V528 H392 Z"/>
+    </g>
+  </g>
+</svg>

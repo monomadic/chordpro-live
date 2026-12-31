@@ -21,9 +21,10 @@ The built-in image generator made the original pick
 
 ## C and strings alternatives
 
-Each design has its original 1254 × 1254 PNG and a matching macOS ICNS.
-The ICNS files were built from 1024 × 1024 copies using the same native
-export as Vermilion. The preview sheets show the icons rendered by macOS.
+Each design has a PNG and a matching macOS ICNS. Finishes, Wild and
+Encore keep their original 1254 × 1254 artwork. The ICNS files use
+1024 × 1024 images and the same native export as Vermilion. The preview
+sheets show the icons rendered by macOS.
 
 **[Finishes](finishes/)** includes Ivory, Tortoise, Cobalt and Blackguard.
 The first icon on the sheet is the current Vermilion for comparison.
@@ -40,6 +41,13 @@ the C and strings design. The two neon green options are
 Fuzz’s purple checkerboard to Poolside’s sunlit water.
 
 ![Fuzz, Poolside, Hot Rod, Disco, Pop Art and Morpho](encore/preview.png)
+
+**[Neon](neon/)** uses flat colour on black in the top row and pairs
+neon colours in the bottom row. Each design includes an editable SVG.
+To render a 1024 × 1024 PNG from the repository root, run
+`rsvg-convert assets/icons/neon/voltage.svg -o assets/icons/neon/voltage.png`.
+
+![Voltage, Pulse, Mixtape, Ultraviolet, Heatwave and Riptide](neon/preview.png)
 
 ## Split-pick alternatives
 
