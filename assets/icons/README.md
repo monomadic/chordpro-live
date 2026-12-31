@@ -19,7 +19,24 @@ The built-in image generator made the original pick
 (`exec-69731f2a-ea09-428f-a326-58cd18dabafa.png`). The master uses a
 1196 px square crop at (16, 46) with a graphite backing in the corners.
 
-## Alternatives
+## C and strings alternatives
+
+Each design has its original 1254 × 1254 PNG and a matching macOS ICNS.
+The ICNS files were built from 1024 × 1024 copies using the same native
+export as Vermilion. The preview sheets show the icons rendered by macOS.
+
+**[Finishes](finishes/)** includes Ivory, Tortoise, Cobalt and Blackguard.
+The first icon on the sheet is the current Vermilion for comparison.
+
+![Vermilion and four alternative finishes](finishes/preview.png)
+
+**[Wild](wild/)** brings the earlier split-pick colours and materials to
+the C and strings design. The two neon green options are
+[Acid](wild/acid.icns) and [Limewire](wild/limewire.icns).
+
+![Acid, Limewire, Afterglow, Sour Pop, Meltdown, Hologram, Arcade, Confetti and Supernova](wild/preview.png)
+
+## Split-pick alternatives
 
 - `split-pick.icns`: original blue/red split-pick concept (number 2 from the
   first coloured concept board).
